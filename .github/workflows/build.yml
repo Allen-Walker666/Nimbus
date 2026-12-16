@@ -66,33 +66,26 @@ jobs:
             echo "KEYSTORE_BASE64 not provided; falling back to debug signing."
           fi
 
-      - name: Extract VERSION_NAME from app/build.gradle.kts
-        id: version
-        run: |
-          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
-          echo "Detected version: $VERSION_NAME"
-
       - name: Build Release APK
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleRelease -PversionCode="${{ github.run_number }}" -PversionName="1.0.${{ github.run_number }}" --stacktrace
 
       - name: Prepare release asset
         run: |
           mkdir -p release-assets
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          cp "$APK_PATH" "release-assets/Nimbus-v${VERSION_NAME}.apk"
+          cp "$APK_PATH" "release-assets/Nimbus-v1.0.${{ github.run_number }}.apk"
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Nimbus-v${{ env.VERSION_NAME }}
-          path: release-assets/Nimbus-v${{ env.VERSION_NAME }}.apk
+          name: Nimbus-v1.0.${{ github.run_number }}
+          path: release-assets/Nimbus-v1.0.${{ github.run_number }}.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION_NAME }}
-          name: Nimbus v${{ env.VERSION_NAME }}
-          files: release-assets/Nimbus-v${{ env.VERSION_NAME }}.apk
+          tag_name: v1.0.${{ github.run_number }}
+          name: Nimbus v1.0.${{ github.run_number }}
+          files: release-assets/Nimbus-v1.0.${{ github.run_number }}.apk
           generate_release_notes: true
