@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class WidgetConfigUiState(
     val config: WidgetConfig,
@@ -63,6 +64,7 @@ class WidgetConfigViewModel(
     val uiState: StateFlow<WidgetConfigUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var weatherJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -156,7 +158,8 @@ class WidgetConfigViewModel(
     }
 
     fun refreshForecastForLocation(location: CityLocation = _uiState.value.config.location) {
-        viewModelScope.launch {
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoadingWeather = true) }
             val cached = container.dataStore.getCachedWeather(location.locationKey)
             if (cached != null) {
@@ -210,18 +213,23 @@ class WidgetConfigViewModel(
     }
 
     fun saveAndApply(onComplete: () -> Unit) {
+        if (_uiState.value.isSaving) return
+        searchJob?.cancel()
+        weatherJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             val configToSave = _uiState.value.config
+
+            // 1. Strictly sequentially save widget config & active city to DataStore
             container.dataStore.saveWidgetConfig(configToSave)
             container.dataStore.setActiveCity(configToSave.location)
 
-            // Ensure weather cache exists before widget update
-            if (container.dataStore.getCachedWeather(configToSave.location.locationKey) == null) {
+            // 2. Refresh/ensure weather forecast in DataStore cache for the chosen city
+            withTimeoutOrNull(8_000L) {
                 container.weatherRepository.getWeatherWithFallback(configToSave.location, appWidgetId)
             }
 
-            // Push immediate update to Glance widget instance
+            // 3. Push immediate Glance update strictly ONLY for the current appWidgetId
             val glanceManager = GlanceAppWidgetManager(appContext)
             if (detectedSizeType == WidgetSizeType.SIZE_4X4) {
                 val widget = WeatherWidget4x4()
@@ -229,7 +237,8 @@ class WidgetConfigViewModel(
                     .firstOrNull { glanceManager.getAppWidgetId(it) == appWidgetId }
                 if (glanceId != null) {
                     updateAppWidgetState(appContext, glanceId) { prefs ->
-                        prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] = System.currentTimeMillis()
+                        val prev = prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] ?: 0L
+                        prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] = maxOf(prev + 1L, System.currentTimeMillis())
                     }
                     widget.update(appContext, glanceId)
                 }
@@ -239,12 +248,14 @@ class WidgetConfigViewModel(
                     .firstOrNull { glanceManager.getAppWidgetId(it) == appWidgetId }
                 if (glanceId != null) {
                     updateAppWidgetState(appContext, glanceId) { prefs ->
-                        prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] = System.currentTimeMillis()
+                        val prev = prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] ?: 0L
+                        prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] = maxOf(prev + 1L, System.currentTimeMillis())
                     }
                     widget.update(appContext, glanceId)
                 }
             }
 
+            // 4. Reschedule periodic sync & close screen
             container.updateScheduler.rescheduleAll()
             _uiState.update { it.copy(isSaving = false) }
             onComplete()

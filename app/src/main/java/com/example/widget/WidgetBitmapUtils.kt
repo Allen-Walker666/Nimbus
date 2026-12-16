@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
@@ -13,6 +14,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.example.model.WeatherCondition
 import com.example.model.WidgetBackgroundMode
 import com.example.model.WidgetConfig
@@ -82,8 +84,8 @@ object WidgetAppearanceResolver {
             }
         }
 
-        val secondaryText = primaryText.copy(alpha = 0.76f)
-        val dividerColor = primaryText.copy(alpha = 0.22f)
+        val secondaryText = primaryText.copy(alpha = 0.78f)
+        val dividerColor = primaryText.copy(alpha = 0.24f)
 
         return ResolvedWidgetColors(
             primaryText = primaryText,
@@ -93,6 +95,107 @@ object WidgetAppearanceResolver {
             gradientTopArgb = gradTop,
             gradientBottomArgb = gradBottom,
         )
+    }
+}
+
+object WidgetBackgroundRenderer {
+
+    /**
+     * Renders widget background (solid color, dynamic weather gradient, or user gallery photo)
+     * into a rounded-rect ARGB_8888 Bitmap with exact opacity (0..255) so HyperOS 4 launcher
+     * cannot strip background color, alpha, or corner radius.
+     */
+    fun renderBackground(
+        context: Context,
+        config: WidgetConfig,
+        condition: WeatherCondition = WeatherCondition.PARTLY_CLOUDY_DAY,
+        widthPx: Int = 320,
+        heightPx: Int = 320,
+    ): Bitmap? {
+        val alphaInt = ((config.bgOpacityPercent.coerceIn(0, 100) / 100f) * 255f).roundToInt()
+        if (alphaInt <= 0) return null
+
+        val safeW = widthPx.coerceIn(64, 512)
+        val safeH = heightPx.coerceIn(64, 512)
+        // Map 0..28dp nicely onto the 320px canvas (assuming ~320dp widget width -> 1px ≈ 1dp)
+        val radiusPx = (config.cornerRadiusDp.coerceIn(0, 28) * (safeW / 320f))
+        val rect = RectF(0f, 0f, safeW.toFloat(), safeH.toFloat())
+
+        val out = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        when (config.backgroundMode) {
+            WidgetBackgroundMode.DARK -> {
+                paint.color = Color(0xFF1C1C1E).toArgb()
+                paint.alpha = alphaInt
+                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+            }
+
+            WidgetBackgroundMode.LIGHT -> {
+                paint.color = Color(0xFFF5F5F7).toArgb()
+                paint.alpha = alphaInt
+                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+            }
+
+            WidgetBackgroundMode.CUSTOM_COLOR -> {
+                paint.color = Color(config.customBgColorArgb).toArgb()
+                paint.alpha = alphaInt
+                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+            }
+
+            WidgetBackgroundMode.DYNAMIC_WEATHER -> {
+                val (topColor, bottomColor) = WidgetAppearanceResolver.dynamicWeatherGradientArgb(condition)
+                paint.shader = LinearGradient(
+                    0f, 0f, safeW.toFloat(), safeH.toFloat(),
+                    topColor, bottomColor,
+                    Shader.TileMode.CLAMP,
+                )
+                paint.alpha = alphaInt
+                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+            }
+
+            WidgetBackgroundMode.IMAGE -> {
+                val path = config.customImagePath
+                val source = path?.let { File(it) }
+                    ?.takeIf { it.exists() }
+                    ?.let { file ->
+                        WidgetBitmapUtils.decodeDownsampledWidgetBitmap(
+                            context = context,
+                            sourceFile = file,
+                            distinctImageCount = 1,
+                            maxWidthDp = safeW,
+                            maxHeightDp = safeH,
+                            config = Bitmap.Config.ARGB_8888,
+                        )
+                    }
+
+                if (source != null) {
+                    val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                    val matrix = Matrix()
+                    val scale = max(
+                        safeW.toFloat() / source.width.toFloat(),
+                        safeH.toFloat() / source.height.toFloat(),
+                    )
+                    val dx = (safeW - source.width * scale) / 2f
+                    val dy = (safeH - source.height * scale) / 2f
+                    matrix.setScale(scale, scale)
+                    matrix.postTranslate(dx, dy)
+                    shader.setLocalMatrix(matrix)
+
+                    paint.shader = shader
+                    paint.alpha = alphaInt
+                    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+                    source.recycle()
+                } else {
+                    paint.color = Color(0xFF1C1C1E).toArgb()
+                    paint.alpha = alphaInt
+                    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+                }
+            }
+        }
+
+        return out
     }
 }
 
@@ -114,8 +217,8 @@ object WidgetBitmapUtils {
         sourceFile: File,
         distinctImageCount: Int = 1,
         maxWidthDp: Int = 320,
-        maxHeightDp: Int = 240,
-        config: Bitmap.Config = Bitmap.Config.RGB_565,
+        maxHeightDp: Int = 320,
+        config: Bitmap.Config = Bitmap.Config.ARGB_8888,
     ): Bitmap? {
         if (!sourceFile.exists()) return null
         val density = context.resources.displayMetrics.density
@@ -160,78 +263,5 @@ object WidgetBitmapUtils {
             inPreferredConfig = config
         }
         return BitmapFactory.decodeFile(sourceFile.absolutePath, opts)
-    }
-
-    /**
-     * Pre-renders background bitmap (Dynamic weather gradient or user gallery photo)
-     * with exact opacity and rounded corners before provideContent so RemoteViews memory stays tiny.
-     */
-    fun prepareWidgetBackgroundBitmap(
-        context: Context,
-        config: WidgetConfig,
-        condition: WeatherCondition,
-        is4x4: Boolean,
-    ): Bitmap? {
-        val opacityAlpha = ((config.bgOpacityPercent.coerceIn(0, 100) / 100f) * 255f).roundToInt()
-        if (opacityAlpha <= 0) return null
-
-        val density = context.resources.displayMetrics.density
-        val radiusPx = config.cornerRadiusDp * density * 0.6f
-
-        return when (config.backgroundMode) {
-            WidgetBackgroundMode.DYNAMIC_WEATHER -> {
-                val (topColor, bottomColor) = WidgetAppearanceResolver.dynamicWeatherGradientArgb(condition)
-                val w = 240
-                val h = if (is4x4) 240 else 130
-                val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(out)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, w.toFloat(), h.toFloat(),
-                        topColor, bottomColor,
-                        Shader.TileMode.CLAMP,
-                    )
-                    alpha = opacityAlpha
-                }
-                val r = (config.cornerRadiusDp / 28f) * 24f
-                canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), r, r, paint)
-                out
-            }
-
-            WidgetBackgroundMode.IMAGE -> {
-                val path = config.customImagePath ?: return null
-                val file = File(path)
-                val decoded = decodeDownsampledWidgetBitmap(
-                    context = context,
-                    sourceFile = file,
-                    distinctImageCount = 1,
-                    maxWidthDp = 320,
-                    maxHeightDp = if (is4x4) 320 else 180,
-                    config = Bitmap.Config.ARGB_8888,
-                ) ?: return null
-
-                if (opacityAlpha >= 255 && config.cornerRadiusDp == 0) {
-                    return decoded
-                }
-
-                val out = Bitmap.createBitmap(decoded.width, decoded.height, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(out)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = BitmapShader(decoded, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                    alpha = opacityAlpha
-                }
-                val corner = (radiusPx * (decoded.width.toFloat() / (320f * density))).coerceAtLeast(0f)
-                canvas.drawRoundRect(
-                    RectF(0f, 0f, decoded.width.toFloat(), decoded.height.toFloat()),
-                    corner,
-                    corner,
-                    paint,
-                )
-                decoded.recycle()
-                out
-            }
-
-            else -> null
-        }
     }
 }

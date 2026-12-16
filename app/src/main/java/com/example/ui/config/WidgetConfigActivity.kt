@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +43,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Palette
@@ -70,6 +74,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -138,6 +144,11 @@ private fun WidgetConfigScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var isPreviewExpanded by rememberSaveable { mutableStateOf(false) }
+    val previewHeight by animateDpAsState(
+        targetValue = if (isPreviewExpanded) 270.dp else 175.dp,
+        label = "preview_height",
+    )
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -179,6 +190,23 @@ private fun WidgetConfigScreen(
                 },
                 actions = {
                     IconButton(
+                        onClick = { isPreviewExpanded = !isPreviewExpanded },
+                        modifier = Modifier.testTag("config_toggle_preview_button"),
+                    ) {
+                        Icon(
+                            imageVector = if (isPreviewExpanded) {
+                                Icons.Default.KeyboardArrowUp
+                            } else {
+                                Icons.Default.KeyboardArrowDown
+                            },
+                            contentDescription = if (isPreviewExpanded) {
+                                "Свернуть превью"
+                            } else {
+                                "Развернуть превью"
+                            },
+                        )
+                    }
+                    IconButton(
                         onClick = { viewModel.refreshForecastForLocation() },
                         modifier = Modifier.testTag("config_refresh_preview_button"),
                     ) {
@@ -212,19 +240,27 @@ private fun WidgetConfigScreen(
                 ) {
                     OutlinedButton(
                         onClick = onCancel,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(0.4f)
-                            .height(48.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("config_cancel_button"),
                     ) {
-                        Text("Отмена")
+                        Text(
+                            text = "Отмена",
+                            maxLines = 2,
+                            softWrap = true,
+                            overflow = TextOverflow.Visible,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                     Button(
                         onClick = { viewModel.saveAndApply(onSaved) },
                         enabled = !state.isSaving,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(0.6f)
-                            .height(48.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("config_apply_button"),
                     ) {
                         if (state.isSaving) {
@@ -242,7 +278,13 @@ private fun WidgetConfigScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                         }
-                        Text("Применить")
+                        Text(
+                            text = "Применить",
+                            maxLines = 2,
+                            softWrap = true,
+                            overflow = TextOverflow.Visible,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -255,11 +297,14 @@ private fun WidgetConfigScreen(
                 .padding(innerPadding)
                 .widthIn(max = 680.dp),
         ) {
-            // Live interactive preview in top area
+            // Collapsible live interactive preview (175.dp default, 270.dp expanded)
             WidgetLivePreview(
                 config = state.config,
                 forecast = state.forecast,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(previewHeight),
             )
 
             state.statusMessage?.let { msg ->
@@ -289,66 +334,78 @@ private fun WidgetConfigScreen(
                 }
             }
 
-            TabRow(
-                selectedTabIndex = selectedTab,
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Локация", maxLines = 1) },
-                    icon = { Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier.testTag("tab_location"),
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Элементы", maxLines = 1) },
-                    icon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier.testTag("tab_elements"),
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text("Внешний вид", maxLines = 1) },
-                    icon = { Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier.testTag("tab_appearance"),
-                )
-            }
+                TabRow(
+                    selectedTabIndex = selectedTab,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text("Локация", maxLines = 1) },
+                        icon = { Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("tab_location"),
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text("Элементы", maxLines = 1) },
+                        icon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("tab_elements"),
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text("Внешний вид", maxLines = 1) },
+                        icon = { Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("tab_appearance"),
+                    )
+                }
 
-            when (selectedTab) {
-                0 -> LocationAndSourceTab(
-                    state = state,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    onSelectCity = viewModel::selectLocation,
-                    onRemoveFavorite = viewModel::removeFavorite,
-                    onDetectLocation = {
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                            )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    when (selectedTab) {
+                        0 -> LocationAndSourceTab(
+                            state = state,
+                            onSearchQueryChange = viewModel::updateSearchQuery,
+                            onSelectCity = viewModel::selectLocation,
+                            onRemoveFavorite = viewModel::removeFavorite,
+                            onDetectLocation = {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                    )
+                                )
+                            },
+                            onIntervalSelect = { minutes ->
+                                viewModel.updateConfig { it.copy(refreshIntervalMinutes = minutes) }
+                            },
                         )
-                    },
-                    onIntervalSelect = { minutes ->
-                        viewModel.updateConfig { it.copy(refreshIntervalMinutes = minutes) }
-                    },
-                )
 
-                1 -> VisibilityElementsTab(
-                    state = state,
-                    onUpdateConfig = viewModel::updateConfig,
-                )
-
-                2 -> AppearanceTab(
-                    state = state,
-                    onUpdateConfig = viewModel::updateConfig,
-                    onPickPhoto = {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        1 -> VisibilityElementsTab(
+                            state = state,
+                            onUpdateConfig = viewModel::updateConfig,
                         )
-                    },
-                )
+
+                        2 -> AppearanceTab(
+                            state = state,
+                            onUpdateConfig = viewModel::updateConfig,
+                            onPickPhoto = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -366,7 +423,7 @@ private fun LocationAndSourceTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -410,9 +467,10 @@ private fun LocationAndSourceTab(
                     OutlinedButton(
                         onClick = onDetectLocation,
                         enabled = !state.isDetectingLocation,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("gps_detect_button"),
                     ) {
                         if (state.isDetectingLocation) {
@@ -421,7 +479,13 @@ private fun LocationAndSourceTab(
                             Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Автоопределение по GPS / сети")
+                        Text(
+                            text = "Автоопределение по GPS / сети",
+                            maxLines = 2,
+                            softWrap = true,
+                            overflow = TextOverflow.Visible,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
@@ -565,7 +629,7 @@ private fun VisibilityElementsTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item {
@@ -666,7 +730,7 @@ private fun AppearanceTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
@@ -721,14 +785,21 @@ private fun AppearanceTab(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onPickPhoto,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("pick_gallery_photo_button"),
                 ) {
                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (cfg.customImagePath != null) "Заменить картинку из галереи" else "Выбрать картинку из галереи")
+                    Text(
+                        text = if (cfg.customImagePath != null) "Заменить картинку из галереи" else "Выбрать картинку из галереи",
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Visible,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

@@ -3,8 +3,12 @@ package com.example.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
@@ -20,6 +24,8 @@ import com.example.data.local.ImageCompressionHelper
 import com.example.model.WeatherCondition
 import com.example.model.WidgetSizeType
 import com.example.worker.WeatherSyncWorker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 class WeatherWidget4x4Receiver : GlanceAppWidgetReceiver() {
@@ -29,38 +35,63 @@ class WeatherWidget4x4Receiver : GlanceAppWidgetReceiver() {
 class WeatherWidget4x4 : GlanceAppWidget() {
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            DpSize(240.dp, 220.dp),
-            DpSize(300.dp, 260.dp),
-            DpSize(360.dp, 320.dp),
-        )
-    )
+    override val sizeMode: SizeMode = SizeMode.Single
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = context.appContainer
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        val config = container.dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X4)
-        var forecast = container.dataStore.getCachedWeather(config.location.locationKey)
-        if (forecast == null) {
-            forecast = withTimeoutOrNull(4_500L) {
-                container.weatherRepository.getWeatherWithFallback(config.location, appWidgetId).forecast
+        val initialConfig = container.dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X4)
+        var initialForecast = container.dataStore.getCachedWeather(initialConfig.location.locationKey)
+        if (initialForecast == null) {
+            initialForecast = withTimeoutOrNull(8_000L) {
+                container.weatherRepository.getWeatherWithFallback(initialConfig.location, appWidgetId).forecast
             }
         }
-        val condition = forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
-        val bgBitmap = WidgetBitmapUtils.prepareWidgetBackgroundBitmap(
+        val initialCondition = initialForecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
+        val initialBg = WidgetBackgroundRenderer.renderBackground(
             context = context,
-            config = config,
-            condition = condition,
-            is4x4 = true,
+            config = initialConfig,
+            condition = initialCondition,
+            widthPx = 320,
+            heightPx = 320,
         )
 
         provideContent {
-            currentState<Preferences>()[WeatherSyncWorker.KEY_WIDGET_REVISION]
+            val revision = currentState<Preferences>()[WeatherSyncWorker.KEY_WIDGET_REVISION] ?: 0L
+            var loadedRevision by remember { mutableLongStateOf(revision) }
+            var renderedState by remember {
+                mutableStateOf(Triple(initialConfig, initialForecast, initialBg))
+            }
+
+            LaunchedEffect(revision) {
+                if (revision != loadedRevision) {
+                    val freshConfig = container.dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X4)
+                    var freshForecast = container.dataStore.getCachedWeather(freshConfig.location.locationKey)
+                    if (freshForecast == null) {
+                        freshForecast = withTimeoutOrNull(8_000L) {
+                            container.weatherRepository.getWeatherWithFallback(freshConfig.location, appWidgetId).forecast
+                        }
+                    }
+                    val freshCondition = freshForecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
+                    val freshBg = withContext(Dispatchers.Default) {
+                        WidgetBackgroundRenderer.renderBackground(
+                            context = context,
+                            config = freshConfig,
+                            condition = freshCondition,
+                            widthPx = 320,
+                            heightPx = 320,
+                        )
+                    }
+                    renderedState = Triple(freshConfig, freshForecast, freshBg)
+                    loadedRevision = revision
+                }
+            }
+
+            val (cfg, fc, bg) = renderedState
             WeatherWidgetRoot(
-                config = config,
-                forecast = forecast,
-                backgroundBitmap = bgBitmap,
+                config = cfg,
+                forecast = fc,
+                backgroundBitmap = bg,
                 is4x4 = true,
             )
         }

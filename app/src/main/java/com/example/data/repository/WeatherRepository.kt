@@ -15,7 +15,10 @@ import com.example.model.WeatherForecast
 import com.example.model.WeatherFormatter
 import com.example.model.WidgetUpdateLogEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import retrofit2.Response
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -47,7 +50,9 @@ class WeatherRepository(
             return@withContext Result.success(emptyList())
         }
         runCatching {
-            val response = geocodingApi.searchCities(name = trimmed, count = 12, language = "ru")
+            val response = executeOpenMeteoWithRetry {
+                geocodingApi.searchCities(name = trimmed, count = 12, language = "ru")
+            }
             if (!response.isSuccessful) {
                 error("Ошибка поиска города: HTTP ${response.code()}")
             }
@@ -143,12 +148,14 @@ class WeatherRepository(
             }
         }
 
-        // Open-Meteo primary or automatic fallback
+        // Open-Meteo primary or automatic fallback with retry for 502/503/504 or network timeouts
         try {
-            val omResp = openMeteoApi.getForecast(
-                latitude = location.latitude,
-                longitude = location.longitude,
-            )
+            val omResp = executeOpenMeteoWithRetry {
+                openMeteoApi.getForecast(
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                )
+            }
             val body = omResp.body()
             if (omResp.isSuccessful && body?.current != null) {
                 val sourceLabel = if (yandexFailureNote != null) {
@@ -202,6 +209,30 @@ class WeatherRepository(
                 )
             )
             return@withContext loadCachedOrError(location, err)
+        }
+    }
+
+    private suspend fun <T> executeOpenMeteoWithRetry(
+        maxRetries: Int = 2,
+        delayMillis: Long = 1200L,
+        call: suspend () -> Response<T>,
+    ): Response<T> {
+        var attempt = 0
+        while (true) {
+            try {
+                val response = call()
+                val code = response.code()
+                if ((code == 502 || code == 503 || code == 504) && attempt < maxRetries) {
+                    attempt++
+                    delay(delayMillis)
+                    continue
+                }
+                return response
+            } catch (e: IOException) {
+                if (attempt >= maxRetries) throw e
+                attempt++
+                delay(delayMillis)
+            }
         }
     }
 

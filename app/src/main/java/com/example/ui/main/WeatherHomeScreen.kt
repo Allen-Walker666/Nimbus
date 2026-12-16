@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -511,9 +513,10 @@ fun WeatherHomeScreen(
                                 onCheckUpdates()
                             },
                             enabled = !state.isCheckingUpdate,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("check_updates_button"),
                         ) {
                             if (state.isCheckingUpdate) {
@@ -522,9 +525,21 @@ fun WeatherHomeScreen(
                                     strokeWidth = 2.dp,
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Проверка обновлений…")
+                                Text(
+                                    text = "Проверка обновлений…",
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    overflow = TextOverflow.Visible,
+                                    textAlign = TextAlign.Center,
+                                )
                             } else {
-                                Text("Проверить обновления")
+                                Text(
+                                    text = "Проверить обновления",
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    overflow = TextOverflow.Visible,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
@@ -678,13 +693,20 @@ fun WeatherHomeScreen(
                         )
                         showCitySheet = false
                     },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .defaultMinSize(minHeight = 48.dp),
                 ) {
                     Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Определить по GPS / сети")
+                    Text(
+                        text = "Определить по GPS / сети",
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Visible,
+                        textAlign = TextAlign.Center,
+                    )
                 }
 
                 if (state.searchResults.isNotEmpty()) {

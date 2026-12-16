@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.WidgetUpdateLogEntry
 import com.example.ui.theme.ErrorRed
@@ -134,26 +137,40 @@ fun HyperOsDiagnosticsScreen(
                                 requestIgnoreBatteryOptimizations(context)
                                 onRefreshStatus()
                             },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("diag_battery_opt_button"),
                         ) {
                             Icon(Icons.Default.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Отключить оптимизацию батареи")
+                            Text(
+                                text = "Отключить оптимизацию батареи",
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Visible,
+                                textAlign = TextAlign.Center,
+                            )
                         }
 
                         OutlinedButton(
                             onClick = { openXiaomiAutoStartSettings(context) },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("diag_autostart_button"),
                         ) {
                             Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Автозапуск в фоне (MIUI / HyperOS)")
+                            Text(
+                                text = "Автозапуск в фоне (MIUI / HyperOS)",
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Visible,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
@@ -207,14 +224,21 @@ fun HyperOsDiagnosticsScreen(
 
                         OutlinedButton(
                             onClick = onRefreshAllWidgets,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("diag_refresh_all_button"),
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Принудительно обновить все виджеты")
+                            Text(
+                                text = "Принудительно обновить все виджеты",
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Visible,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
@@ -261,28 +285,43 @@ fun HyperOsDiagnosticsScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Button(
                                 onClick = { onSaveYandexKey(apiKeyDraft) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("save_yandex_key_button"),
                             ) {
-                                Text("Сохранить")
+                                Text(
+                                    text = "Сохранить",
+                                    maxLines = 2,
+                                    softWrap = true,
+                                    overflow = TextOverflow.Visible,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                             OutlinedButton(
                                 onClick = { onTestYandexKey(apiKeyDraft) },
                                 enabled = !state.isTestingYandexKey,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("test_yandex_key_button"),
                             ) {
                                 if (state.isTestingYandexKey) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Text("Проверить ключ")
+                                    Text(
+                                        text = "Проверить ключ",
+                                        maxLines = 2,
+                                        softWrap = true,
+                                        overflow = TextOverflow.Visible,
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
                             }
                         }

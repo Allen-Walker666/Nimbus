@@ -26,9 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -84,19 +86,21 @@ fun WidgetLivePreview(
                     )
                 )
             )
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cornerShape)
-                .border(
-                    width = 0.75.dp,
-                    color = Color.White.copy(alpha = 0.25f),
-                    shape = cornerShape,
-                ),
-        ) {
+        Layout(
+            content = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cornerShape)
+                        .border(
+                            width = 0.75.dp,
+                            color = Color.White.copy(alpha = 0.25f),
+                            shape = cornerShape,
+                        ),
+                ) {
             // Background Layer
             when (config.backgroundMode) {
                 WidgetBackgroundMode.DYNAMIC_WEATHER -> {
@@ -212,6 +216,37 @@ fun WidgetLivePreview(
                         secondaryColor = colors.secondaryText,
                         scale = scale,
                     )
+                }
+            }
+        }
+            },
+        ) { measurables, constraints ->
+            val placeable = measurables.first().measure(
+                Constraints(
+                    minWidth = constraints.maxWidth,
+                    maxWidth = constraints.maxWidth,
+                    minHeight = 0,
+                    maxHeight = Constraints.Infinity,
+                )
+            )
+            val hasBound = constraints.hasBoundedHeight && constraints.maxHeight > 0
+            val fitScale = if (hasBound && placeable.height > constraints.maxHeight) {
+                constraints.maxHeight.toFloat() / placeable.height.toFloat()
+            } else {
+                1f
+            }
+            val layoutWidth = constraints.maxWidth
+            val layoutHeight = if (hasBound) {
+                minOf(placeable.height, constraints.maxHeight)
+            } else {
+                placeable.height
+            }
+            layout(layoutWidth, layoutHeight) {
+                val x = (layoutWidth - placeable.width) / 2
+                val y = (layoutHeight - placeable.height) / 2
+                placeable.placeWithLayer(x, y) {
+                    scaleX = fitScale
+                    scaleY = fitScale
                 }
             }
         }
