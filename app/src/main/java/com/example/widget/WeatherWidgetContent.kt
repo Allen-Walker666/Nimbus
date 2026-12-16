@@ -52,9 +52,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Compact two-column Glance widget layout matching WidgetLivePreview and fitting
- * cleanly inside Xiaomi HyperOS 4 / Android 17 4x2 and 4x4 grids without bottom clipping.
- * Strictly avoids LocalSize checks, weight Spacers, and > 7 direct children per container.
+ * Compact Yandex-inspired two-column Glance widget layout matching WidgetLivePreview.
+ * Strictly follows WidgetConfig flags with no LocalSize checks, no weight Spacers,
+ * large fontScale-aware typography, and <= 7 direct children per container.
  */
 @Composable
 fun WeatherWidgetRoot(
@@ -66,13 +66,12 @@ fun WeatherWidgetRoot(
     val context = LocalContext.current
     val condition = forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
     val colors = WidgetAppearanceResolver.resolveColors(config, condition)
-    val scale = config.fontScalePercent.coerceIn(85, 115) / 100f
+    val scale = config.fontScalePercent.coerceIn(90, 130) / 100f
 
     val openMainIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
 
-    // Root Box: 2 layers (1 = background Bitmap Image, 2 = main Column)
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -87,13 +86,13 @@ fun WeatherWidgetRoot(
             )
         }
 
-        // Main Column: max 5 direct child blocks
+        // Main Column: max 5 direct children
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            // Block 1: HeaderRow
+            // Row 1: Header (city, time + settings & refresh buttons)
             HeaderRow(
                 context = context,
                 config = config,
@@ -102,16 +101,16 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Block 2 (4x4 only, strictly gated by WidgetConfig flag): ClockColumn
+            // Row 2 (4x4 only): Horizontal compact clock + date
             if (is4x4 && config.showClockAndDate) {
-                ClockColumn(
+                ClockRow(
                     context = context,
                     colors = colors,
                     scale = scale,
                 )
             }
 
-            // Block 3: Two-column CurrentWeatherRow (current weather | divider | metrics)
+            // Row 3: Two-column weather fact (Left = icon+temp+day/night, Right = metrics)
             CurrentWeatherRow(
                 config = config,
                 forecast = forecast,
@@ -119,7 +118,7 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Block 4: HourlySection (5 or 6 slots, strictly gated by WidgetConfig flag)
+            // Row 4: Hourly forecast (5 or 6 slots)
             if (config.showHourlyForecast && forecast != null && forecast.hourly.isNotEmpty()) {
                 HourlySection(
                     items = forecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
@@ -128,7 +127,7 @@ fun WeatherWidgetRoot(
                 )
             }
 
-            // Block 5 (4x4 only, 5 or 7 rows, strictly gated by WidgetConfig flag): DailySection
+            // Row 5 (4x4 only): Weekly forecast (5 or 7 rows)
             if (is4x4 && config.showWeeklyForecast && forecast != null && forecast.daily.isNotEmpty()) {
                 DailySection(
                     items = forecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
@@ -158,9 +157,9 @@ private fun HeaderRow(
 
     val headerText = if (config.showCityAndTime) {
         buildString {
-            append(timeLabel)
-            append(", ")
             append(config.location.name)
+            append(", ")
+            append(timeLabel)
             if (forecast?.isCached == true) {
                 append(" (кэш)")
             }
@@ -169,7 +168,7 @@ private fun HeaderRow(
         ""
     }
 
-    // HeaderRow: max 3 direct children (no weight Spacer)
+    // HeaderRow: max 3 direct children
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -180,7 +179,7 @@ private fun HeaderRow(
             text = headerText,
             style = TextStyle(
                 color = secondaryProvider,
-                fontSize = (10f * scale).sp,
+                fontSize = (12f * scale).sp,
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
@@ -194,7 +193,7 @@ private fun HeaderRow(
             }
             Box(
                 modifier = GlanceModifier
-                    .padding(horizontal = 3.dp, vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
                     .clickable(actionStartActivity(configIntent)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -202,7 +201,7 @@ private fun HeaderRow(
                     provider = ImageProvider(R.drawable.ic_widget_settings),
                     contentDescription = context.getString(R.string.action_settings),
                     colorFilter = ColorFilter.tint(primaryProvider),
-                    modifier = GlanceModifier.size(15.dp),
+                    modifier = GlanceModifier.size(18.dp),
                 )
             }
         }
@@ -210,7 +209,7 @@ private fun HeaderRow(
         if (config.showRefreshButton) {
             Box(
                 modifier = GlanceModifier
-                    .padding(start = 3.dp, top = 2.dp, bottom = 2.dp)
+                    .padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
                     .clickable(
                         actionRunCallback<RefreshWidgetAction>(
                             actionParametersOf(RefreshWidgetAction.KEY_WIDGET_ID to config.appWidgetId)
@@ -222,7 +221,7 @@ private fun HeaderRow(
                     provider = ImageProvider(R.drawable.ic_widget_refresh),
                     contentDescription = context.getString(R.string.action_refresh),
                     colorFilter = ColorFilter.tint(primaryProvider),
-                    modifier = GlanceModifier.size(15.dp),
+                    modifier = GlanceModifier.size(18.dp),
                 )
             }
         }
@@ -230,7 +229,7 @@ private fun HeaderRow(
 }
 
 @Composable
-private fun ClockColumn(
+private fun ClockRow(
     context: Context,
     colors: ResolvedWidgetColors,
     scale: Float,
@@ -238,14 +237,14 @@ private fun ClockColumn(
     val remoteViews = RemoteViews(context.packageName, R.layout.widget_clock_block).apply {
         setTextColor(R.id.widget_clock_time, colors.primaryText.toArgb())
         setTextColor(R.id.widget_clock_date, colors.secondaryText.toArgb())
-        setTextViewTextSize(R.id.widget_clock_time, TypedValue.COMPLEX_UNIT_SP, 24f * scale)
-        setTextViewTextSize(R.id.widget_clock_date, TypedValue.COMPLEX_UNIT_SP, 10f * scale)
+        setTextViewTextSize(R.id.widget_clock_time, TypedValue.COMPLEX_UNIT_SP, 32f * scale)
+        setTextViewTextSize(R.id.widget_clock_date, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
     }
-    Column(
+    Row(
         modifier = GlanceModifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AndroidRemoteViews(
             remoteViews = remoteViews,
@@ -275,7 +274,7 @@ private fun CurrentWeatherRow(
         ) {
             Text(
                 text = "Нажмите ↻ для загрузки (${config.location.name})",
-                style = TextStyle(color = primaryProvider, fontSize = (11f * scale).sp),
+                style = TextStyle(color = primaryProvider, fontSize = (12f * scale).sp),
                 maxLines = 1,
             )
         }
@@ -285,46 +284,45 @@ private fun CurrentWeatherRow(
     val cur = forecast.current
     val hasMetrics = config.showFeelsLike || config.showWind || config.showHumidity || config.showPressure
 
-    // CurrentWeatherRow: max 3 direct children (Left Column, Divider Box, Right Column)
+    // Strict side-by-side two-column Row (max 3 direct children)
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left Column: 2 direct children (icon+temp Row, optional day/night Text)
+        // Left column: icon (34dp) + current temp (34sp Bold) and day/night line (11sp)
         Column(
             modifier = if (hasMetrics) {
-                GlanceModifier.defaultWeight().padding(end = 4.dp)
+                GlanceModifier.defaultWeight().padding(end = 6.dp)
             } else {
                 GlanceModifier.fillMaxWidth()
             },
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     provider = ImageProvider(cur.condition.iconRes),
                     contentDescription = cur.condition.titleRu,
-                    modifier = GlanceModifier.size(26.dp),
+                    modifier = GlanceModifier.size(34.dp),
                 )
                 Text(
                     text = WeatherFormatter.formatSignedTemp(cur.temperatureC),
                     style = TextStyle(
                         color = primaryProvider,
-                        fontSize = (26f * scale).sp,
+                        fontSize = (34f * scale).sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     maxLines = 1,
-                    modifier = GlanceModifier.padding(start = 5.dp),
+                    modifier = GlanceModifier.padding(start = 6.dp),
                 )
             }
             if (config.showDayNightTemp) {
                 Text(
-                    text = "Днём ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} Ночью ${WeatherFormatter.formatSignedTemp(cur.nightTempC)}",
+                    text = "Днём ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} · Ночью ${WeatherFormatter.formatSignedTemp(cur.nightTempC)}",
                     style = TextStyle(
                         color = secondaryProvider,
-                        fontSize = (9f * scale).sp,
-                        textAlign = TextAlign.Center,
+                        fontSize = (11f * scale).sp,
                     ),
                     maxLines = 1,
                 )
@@ -335,42 +333,42 @@ private fun CurrentWeatherRow(
             Box(
                 modifier = GlanceModifier
                     .width(1.dp)
-                    .height(44.dp)
+                    .height(48.dp)
                     .background(dividerProvider),
             ) {}
 
-            // Right Column: max 4 direct Text children
+            // Right column: compact readable metrics (12sp * scale)
             Column(
                 modifier = GlanceModifier
                     .defaultWeight()
                     .padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val metricSize = (9f * scale).sp
+                val metricSize = (12f * scale).sp
                 if (config.showFeelsLike) {
                     Text(
-                        text = "Ощущается как: ${WeatherFormatter.formatSignedTemp(cur.feelsLikeC)}",
+                        text = "Ощущается ${WeatherFormatter.formatSignedTemp(cur.feelsLikeC)}",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
                     )
                 }
                 if (config.showWind) {
                     Text(
-                        text = "Ветер: ${cur.windSpeedMs} м/с, ${cur.windDirectionRu}",
+                        text = "Ветер ${cur.windSpeedMs} м/с, ${cur.windDirectionRu}",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
                     )
                 }
                 if (config.showHumidity) {
                     Text(
-                        text = "Влажность: ${cur.humidityPercent}%",
+                        text = "Влажность ${cur.humidityPercent}%",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
                     )
                 }
                 if (config.showPressure) {
                     Text(
-                        text = "Давление: ${cur.pressureMmHg} мм рт. ст.",
+                        text = "${cur.pressureMmHg} мм рт. ст.",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
                     )
@@ -390,7 +388,6 @@ private fun HourlySection(
     val secondaryProvider = ColorProvider(colors.secondaryText)
     val dividerProvider = ColorProvider(colors.dividerColor)
 
-    // HourlySection: 2 direct children (divider Box + HourlyRow)
     Column(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -403,15 +400,14 @@ private fun HourlySection(
                 .background(dividerProvider),
         ) {}
 
-        // HourlyRow: 5 or 6 slot Columns (<= 6 children)
+        // 5 or 6 equal-weight slots (<= 6 children)
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(top = 3.dp),
+                .padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (item in items) {
-                // Each slot Column: 3 direct children
                 Column(
                     modifier = GlanceModifier.defaultWeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -420,7 +416,7 @@ private fun HourlySection(
                         text = item.hourLabel,
                         style = TextStyle(
                             color = secondaryProvider,
-                            fontSize = (9f * scale).sp,
+                            fontSize = (11f * scale).sp,
                             textAlign = TextAlign.Center,
                         ),
                         maxLines = 1,
@@ -429,14 +425,14 @@ private fun HourlySection(
                         provider = ImageProvider(item.condition.iconRes),
                         contentDescription = item.condition.titleRu,
                         modifier = GlanceModifier
-                            .padding(vertical = 1.dp)
-                            .size(15.dp),
+                            .padding(vertical = 2.dp)
+                            .size(18.dp),
                     )
                     Text(
                         text = WeatherFormatter.formatSignedTemp(item.temperatureC),
                         style = TextStyle(
                             color = primaryProvider,
-                            fontSize = (10f * scale).sp,
+                            fontSize = (12f * scale).sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                         ),
@@ -458,7 +454,6 @@ private fun DailySection(
     val secondaryProvider = ColorProvider(colors.secondaryText)
     val dividerProvider = ColorProvider(colors.dividerColor)
 
-    // DailySection: 2 direct children (divider Box + DailyColumn)
     Column(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -471,14 +466,13 @@ private fun DailySection(
                 .background(dividerProvider),
         ) {}
 
-        // DailyColumn: 5 or 7 Row children (strictly <= 7)
+        // 5 or 7 Row children (strictly <= 7)
         Column(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .padding(top = 3.dp),
         ) {
             for (day in items) {
-                // Each Row: 4 direct children
                 Row(
                     modifier = GlanceModifier
                         .fillMaxWidth()
@@ -489,7 +483,7 @@ private fun DailySection(
                         text = day.dayOfWeekShort,
                         style = TextStyle(
                             color = primaryProvider,
-                            fontSize = (9f * scale).sp,
+                            fontSize = (12f * scale).sp,
                             fontWeight = FontWeight.Medium,
                         ),
                         maxLines = 1,
@@ -498,26 +492,26 @@ private fun DailySection(
                     Image(
                         provider = ImageProvider(day.condition.iconRes),
                         contentDescription = day.condition.titleRu,
-                        modifier = GlanceModifier.size(13.dp),
+                        modifier = GlanceModifier.size(16.dp),
                     )
                     Text(
                         text = if (day.precipitationProbability > 0) "${day.precipitationProbability}%" else "",
                         style = TextStyle(
                             color = secondaryProvider,
-                            fontSize = (9f * scale).sp,
+                            fontSize = (11f * scale).sp,
                             textAlign = TextAlign.Center,
                         ),
                         maxLines = 1,
                         modifier = GlanceModifier
                             .padding(horizontal = 4.dp)
-                            .width(34.dp),
+                            .width(42.dp),
                     )
                     Text(
                         text = "${WeatherFormatter.formatSignedTemp(day.tempNightC)} / ${WeatherFormatter.formatSignedTemp(day.tempDayC)}",
                         style = TextStyle(
                             color = primaryProvider,
-                            fontSize = (9f * scale).sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = (12f * scale).sp,
+                            fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.End,
                         ),
                         maxLines = 1,

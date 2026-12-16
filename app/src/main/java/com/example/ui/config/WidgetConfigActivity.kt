@@ -888,8 +888,11 @@ private fun AppearanceTab(
         item {
             Text("Масштаб шрифта", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(85, 100, 115).forEach { pct ->
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(90, 100, 115, 130).forEach { pct ->
                     FilterChip(
                         selected = cfg.fontScalePercent == pct,
                         onClick = { onUpdateConfig { it.copy(fontScalePercent = pct) } },

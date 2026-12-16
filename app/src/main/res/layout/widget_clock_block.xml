@@ -3,8 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_horizontal"
-    android:orientation="vertical"
+    android:gravity="center_vertical|start"
+    android:orientation="horizontal"
     android:forceDarkAllowed="false"
     tools:targetApi="q">
 
@@ -15,9 +15,10 @@
         android:format12Hour="HH:mm"
         android:format24Hour="HH:mm"
         android:includeFontPadding="false"
-        android:letterSpacing="-0.03"
+        android:letterSpacing="-0.02"
+        android:singleLine="true"
         android:textColor="#FFFFFF"
-        android:textSize="24sp"
+        android:textSize="32sp"
         android:textStyle="bold"
         android:forceDarkAllowed="false"
         tools:targetApi="q"
@@ -27,13 +28,14 @@
         android:id="@+id/widget_clock_date"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
-        android:format12Hour="EEE, d MMM"
-        android:format24Hour="EEE, d MMM"
+        android:layout_marginStart="8dp"
+        android:format12Hour="EE, d MMM"
+        android:format24Hour="EE, d MMM"
         android:includeFontPadding="false"
+        android:singleLine="true"
         android:textColor="#CCFFFFFF"
-        android:textSize="10sp"
+        android:textSize="13sp"
         android:forceDarkAllowed="false"
         tools:targetApi="q"
-        tools:text="Пт, 2 Апр" />
+        tools:text="Чт, 17 дек." />
 </LinearLayout>

@@ -199,7 +199,7 @@ data class WidgetConfig(
     val cornerRadiusDp: Int = 20, // 0..28
     val textColorMode: WidgetTextColorMode = WidgetTextColorMode.AUTO,
     val customTextColorArgb: Long = 0xFFFFFFFFL,
-    val fontScalePercent: Int = 100, // 85, 100, 115
+    val fontScalePercent: Int = 115, // 90, 100, 115, 130
     val customImagePath: String? = null,
 )
 

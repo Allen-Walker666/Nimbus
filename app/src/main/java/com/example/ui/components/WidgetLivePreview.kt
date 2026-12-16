@@ -66,7 +66,7 @@ fun WidgetLivePreview(
     val colors = remember(config, condition) {
         WidgetAppearanceResolver.resolveColors(config, condition)
     }
-    val scale = config.fontScalePercent / 100f
+    val scale = config.fontScalePercent.coerceIn(90, 130) / 100f
     val is4x4 = config.sizeType == WidgetSizeType.SIZE_4X4
     val cornerShape = RoundedCornerShape(config.cornerRadiusDp.dp)
     val opacityAlpha = (config.bgOpacityPercent.coerceIn(0, 100) / 100f)
@@ -152,7 +152,7 @@ fun WidgetLivePreview(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 // Top Bar
                 PreviewTopBar(
@@ -272,7 +272,7 @@ private fun PreviewTopBar(
     ) {
         if (config.showCityAndTime) {
             Text(
-                text = "$timeText, ${config.location.name}",
+                text = "${config.location.name}, $timeText",
                 color = secondaryColor,
                 fontSize = (12f * scale).sp,
                 fontWeight = FontWeight.Medium,
@@ -291,7 +291,7 @@ private fun PreviewTopBar(
                 tint = primaryColor,
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
-                    .size(16.dp),
+                    .size(18.dp),
             )
         }
         if (config.showRefreshButton) {
@@ -301,7 +301,7 @@ private fun PreviewTopBar(
                 tint = primaryColor,
                 modifier = Modifier
                     .padding(start = 4.dp)
-                    .size(16.dp),
+                    .size(18.dp),
             )
         }
     }
@@ -317,21 +317,25 @@ private fun PreviewClockBlock(
     val nowDate = java.time.LocalDate.now()
         .format(DateTimeFormatter.ofPattern("EE, d MMM", Locale.forLanguageTag("ru-RU")))
         .replaceFirstChar { it.uppercase() }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = nowTime,
             color = primaryColor,
-            fontSize = (34f * scale).sp,
+            fontSize = (32f * scale).sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = (36f * scale).sp,
+            lineHeight = (34f * scale).sp,
         )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = nowDate,
             color = secondaryColor,
-            fontSize = (12f * scale).sp,
+            fontSize = (13f * scale).sp,
+            maxLines = 1,
         )
     }
 }
@@ -353,49 +357,49 @@ private fun PreviewCenterWeatherBlock(
     ) {
         Column(
             modifier = if (hasMetrics) Modifier.weight(1f) else Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(current.condition.iconRes),
                     contentDescription = current.condition.titleRu,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(34.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = WeatherFormatter.formatSignedTemp(current.temperatureC),
                     color = primaryColor,
-                    fontSize = (32f * scale).sp,
+                    fontSize = (34f * scale).sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
             if (config.showDayNightTemp) {
                 Text(
-                    text = "Днём ${WeatherFormatter.formatSignedTemp(current.dayTempC)}  Ночью ${WeatherFormatter.formatSignedTemp(current.nightTempC)}",
+                    text = "Днём ${WeatherFormatter.formatSignedTemp(current.dayTempC)} · Ночью ${WeatherFormatter.formatSignedTemp(current.nightTempC)}",
                     color = secondaryColor,
-                    fontSize = (10.5f * scale).sp,
+                    fontSize = (11f * scale).sp,
                     maxLines = 1,
                 )
             }
         }
 
         if (hasMetrics) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .height(50.dp)
+                    .height(48.dp)
                     .background(dividerColor),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Column(
-                modifier = Modifier.weight(1.1f),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                val metricSize = (11f * scale).sp
+                val metricSize = (12f * scale).sp
                 if (config.showFeelsLike) {
                     Text(
-                        text = "Ощущается как: ${WeatherFormatter.formatSignedTemp(current.feelsLikeC)}",
+                        text = "Ощущается ${WeatherFormatter.formatSignedTemp(current.feelsLikeC)}",
                         color = primaryColor,
                         fontSize = metricSize,
                         maxLines = 1,
@@ -403,7 +407,7 @@ private fun PreviewCenterWeatherBlock(
                 }
                 if (config.showWind) {
                     Text(
-                        text = "Ветер: ${current.windSpeedMs} м/с, ${current.windDirectionRu}",
+                        text = "Ветер ${current.windSpeedMs} м/с, ${current.windDirectionRu}",
                         color = primaryColor,
                         fontSize = metricSize,
                         maxLines = 1,
@@ -411,7 +415,7 @@ private fun PreviewCenterWeatherBlock(
                 }
                 if (config.showHumidity) {
                     Text(
-                        text = "Влажность: ${current.humidityPercent}%",
+                        text = "Влажность ${current.humidityPercent}%",
                         color = primaryColor,
                         fontSize = metricSize,
                         maxLines = 1,
@@ -419,7 +423,7 @@ private fun PreviewCenterWeatherBlock(
                 }
                 if (config.showPressure) {
                     Text(
-                        text = "Давление: ${current.pressureMmHg} мм рт. ст.",
+                        text = "${current.pressureMmHg} мм рт. ст.",
                         color = primaryColor,
                         fontSize = metricSize,
                         maxLines = 1,
@@ -446,21 +450,21 @@ private fun PreviewHourlyRow(
                 Text(
                     text = slot.hourLabel,
                     color = secondaryColor,
-                    fontSize = (10.5f * scale).sp,
+                    fontSize = (11f * scale).sp,
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Image(
                     painter = painterResource(slot.condition.iconRes),
                     contentDescription = slot.condition.titleRu,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = WeatherFormatter.formatSignedTemp(slot.temperatureC),
                     color = primaryColor,
-                    fontSize = (11.5f * scale).sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = (12f * scale).sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
             }
@@ -487,36 +491,30 @@ private fun PreviewWeeklyList(
                 Text(
                     text = day.dayOfWeekShort,
                     color = primaryColor,
-                    fontSize = (11f * scale).sp,
+                    fontSize = (12f * scale).sp,
                     fontWeight = FontWeight.Medium,
-                    modifier = Modifier.width(58.dp),
+                    modifier = Modifier.weight(1.3f),
                     maxLines = 1,
                 )
                 Image(
                     painter = painterResource(day.condition.iconRes),
                     contentDescription = day.condition.titleRu,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(16.dp),
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                if (day.precipitationProbability > 0) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_widget_drop),
-                        contentDescription = null,
-                        modifier = Modifier.size(10.dp),
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = "${day.precipitationProbability}%",
-                        color = secondaryColor,
-                        fontSize = (10f * scale).sp,
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = if (day.precipitationProbability > 0) "${day.precipitationProbability}%" else "",
+                    color = secondaryColor,
+                    fontSize = (11f * scale).sp,
+                    modifier = Modifier
+                        .weight(0.7f)
+                        .padding(horizontal = 4.dp),
+                    maxLines = 1,
+                )
                 Text(
                     text = "${WeatherFormatter.formatSignedTemp(day.tempNightC)} / ${WeatherFormatter.formatSignedTemp(day.tempDayC)}",
                     color = primaryColor,
-                    fontSize = (11.5f * scale).sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = (12f * scale).sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
