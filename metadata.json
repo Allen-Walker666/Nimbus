@@ -1,0 +1,6 @@
+{
+  "name": "Nimbus",
+  "description": "Погодное приложение для Android 17 и Xiaomi HyperOS 4 с настраиваемыми виджетами 4x2 и 4x4 и автообновлением из GitHub Releases",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
