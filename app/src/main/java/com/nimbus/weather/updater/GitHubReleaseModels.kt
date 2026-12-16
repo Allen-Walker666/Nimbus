@@ -17,3 +17,14 @@ data class GitHubAsset(
     val browser_download_url: String,
     val size: Long = 0L,
 )
+
+@Serializable
+data class GitHubCommitItem(
+    val sha: String = "",
+    val commit: GitHubCommitDetails = GitHubCommitDetails(),
+)
+
+@Serializable
+data class GitHubCommitDetails(
+    val message: String = "",
+)

@@ -22,17 +22,12 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  val releaseKeystorePath = System.getenv("KEYSTORE_FILE")
-    ?: System.getenv("KEYSTORE_PATH")
-    ?: "${rootDir}/my-upload-key.jks"
-  val releaseKeystoreFile = file(releaseKeystorePath)
-
   signingConfigs {
     create("release") {
-      storeFile = releaseKeystoreFile
-      storePassword = System.getenv("KEYSTORE_PASSWORD") ?: System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      storeFile = file("release.keystore")
+      storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "NimbusRelease2026"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "nimbus_release"
+      keyPassword = System.getenv("KEY_PASSWORD") ?: "NimbusRelease2026"
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
@@ -48,11 +43,7 @@ android {
       isMinifyEnabled = false
       isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = if (releaseKeystoreFile.exists()) {
-        signingConfigs.getByName("release")
-      } else {
-        signingConfigs.getByName("debug")
-      }
+      signingConfig = signingConfigs.getByName("release")
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")

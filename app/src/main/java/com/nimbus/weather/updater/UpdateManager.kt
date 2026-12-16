@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -107,8 +108,17 @@ class UpdateManager(
                     "Найдена версия $remoteVersion, но APK-файл отсутствует в релизе"
                 )
 
+                val cleanedBody = cleanReleaseBody(release.body)
+                val resolvedChangelog = if (cleanedBody.isNotBlank()) {
+                    cleanedBody
+                } else {
+                    fetchRecentCommitChangelog().ifBlank {
+                        "• Плановое обновление и исправление ошибок"
+                    }
+                }
+
                 UpdateCheckResult.UpdateAvailable(
-                    release = release,
+                    release = release.copy(body = resolvedChangelog),
                     latestVersion = remoteVersion,
                     apkAsset = apkAsset,
                 )
@@ -118,6 +128,40 @@ class UpdateManager(
                 t.localizedMessage ?: "Не удалось проверить обновления"
             )
         }
+    }
+
+    private fun fetchRecentCommitChangelog(): String {
+        return runCatching {
+            val request = Request.Builder()
+                .url(RECENT_COMMITS_URL)
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "Nimbus-Android/${BuildConfig.VERSION_NAME}")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use ""
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) return@use ""
+
+                val commits = json.decodeFromString(
+                    ListSerializer(GitHubCommitItem.serializer()),
+                    body,
+                )
+                commits.mapNotNull { item ->
+                    val firstLine = item.commit.message
+                        .lineSequence()
+                        .firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (firstLine.isBlank() || firstLine.contains("[skip ci]", ignoreCase = true)) {
+                        null
+                    } else {
+                        "• $firstLine"
+                    }
+                }.take(5).joinToString("\n")
+            }
+        }.getOrDefault("")
     }
 
     fun downloadApk(asset: GitHubAsset): Flow<DownloadState> = flow {
@@ -143,6 +187,8 @@ class UpdateManager(
                 val totalBytes = if (body.contentLength() > 0L) body.contentLength() else asset.size
                 val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
                 val targetFile = File(updatesDir, UPDATE_APK_NAME)
+                if (targetFile.exists()) targetFile.delete()
+
                 val tempFile = File(updatesDir, "$UPDATE_APK_NAME.part")
                 if (tempFile.exists()) tempFile.delete()
 
@@ -185,7 +231,18 @@ class UpdateManager(
                     tempFile.delete()
                 }
 
-                val finalSizeMb = targetFile.length() / BYTES_IN_MB
+                val actualSize = targetFile.length()
+                if (actualSize <= MIN_VALID_APK_BYTES) {
+                    targetFile.delete()
+                    emit(
+                        DownloadState.Error(
+                            "Скачанный APK повреждён или слишком мал ($actualSize байт)"
+                        )
+                    )
+                    return@flow
+                }
+
+                val finalSizeMb = actualSize / BYTES_IN_MB
                 emit(DownloadState.Downloading(100, finalSizeMb, finalSizeMb))
                 emit(DownloadState.ReadyToInstall(targetFile))
             }
@@ -217,7 +274,9 @@ class UpdateManager(
     }
 
     fun installApk(apkFile: File): Boolean {
-        if (!apkFile.exists()) return false
+        if (!apkFile.exists() || apkFile.length() <= MIN_VALID_APK_BYTES) {
+            return false
+        }
         if (!canRequestPackageInstalls()) {
             openInstallPermissionSettings()
             return false
@@ -239,9 +298,35 @@ class UpdateManager(
     companion object {
         const val LATEST_RELEASE_URL =
             "https://api.github.com/repos/Allen-Walker666/Nimbus/releases/latest"
+        const val RECENT_COMMITS_URL =
+            "https://api.github.com/repos/Allen-Walker666/Nimbus/commits?per_page=5"
         private const val UPDATE_APK_NAME = "Nimbus-update.apk"
+        private const val MIN_VALID_APK_BYTES = 1_000_000L
         private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
         private const val BYTES_IN_MB = 1024f * 1024f
+
+        private val COMPARE_URL_REGEX = Regex("""https?://github\.com/\S+/compare/\S+""", RegexOption.IGNORE_CASE)
+
+        fun cleanReleaseBody(rawBody: String): String {
+            if (rawBody.isBlank()) return ""
+            return rawBody.lineSequence()
+                .mapNotNull { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty()) return@mapNotNull null
+                    if (trimmed.contains("Full Changelog", ignoreCase = true) ||
+                        COMPARE_URL_REGEX.containsMatchIn(trimmed)
+                    ) {
+                        return@mapNotNull null
+                    }
+                    val cleaned = COMPARE_URL_REGEX.replace(trimmed, "")
+                        .replace("**", "")
+                        .replace("###", "")
+                        .trim()
+                    cleaned.takeIf { it.isNotBlank() }
+                }
+                .joinToString("\n")
+                .trim()
+        }
 
         fun normalizeVersion(raw: String): String {
             return raw.trim()
