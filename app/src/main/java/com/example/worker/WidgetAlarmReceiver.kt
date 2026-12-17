@@ -27,6 +27,10 @@ class WidgetAlarmReceiver : BroadcastReceiver() {
                         scheduler.triggerImmediateUpdate()
                         scheduler.rescheduleAll()
                     }
+                    WidgetUpdateScheduler.ACTION_WIDGET_CLOCK_TICK -> {
+                        com.example.widget.WeatherWidget4x4.updateClockForAll4x4Widgets(context)
+                        scheduler.scheduleClockTickIfNeeded()
+                    }
                 }
             } finally {
                 pendingResult.finish()

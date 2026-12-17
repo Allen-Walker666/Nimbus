@@ -39,29 +39,50 @@ class WidgetUpdateScheduler(
 
         if (effectiveIntervalMinutes <= 0) {
             cancelPeriodicUpdates()
-            return
+        } else {
+            val clampedMinutes = effectiveIntervalMinutes.coerceAtLeast(15).toLong()
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val periodicRequest = PeriodicWorkRequestBuilder<WeatherSyncWorker>(
+                clampedMinutes,
+                TimeUnit.MINUTES,
+            )
+                .setConstraints(constraints)
+                .addTag(TAG_PERIODIC_SYNC)
+                .build()
+
+            workManager.enqueueUniquePeriodicWork(
+                UNIQUE_PERIODIC_WORK,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                periodicRequest,
+            )
+
+            scheduleAlarmFallback(clampedMinutes)
         }
 
-        val clampedMinutes = effectiveIntervalMinutes.coerceAtLeast(15).toLong()
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
+        scheduleClockTickIfNeeded()
+    }
 
-        val periodicRequest = PeriodicWorkRequestBuilder<WeatherSyncWorker>(
-            clampedMinutes,
-            TimeUnit.MINUTES,
+    suspend fun scheduleClockTickIfNeeded() {
+        val hasClockWidget = dataStore.getAllWidgetConfigs().any {
+            it.sizeType == com.example.model.WidgetSizeType.SIZE_4X4 && it.showClockAndDate
+        }
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pendingIntent = buildClockAlarmPendingIntent()
+        if (!hasClockWidget) {
+            alarmManager.cancel(pendingIntent)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val nextMinuteMillis = ((now / 60_000L) + 1L) * 60_000L + 500L
+        // Non-wakeup AlarmManager.RTC avoids waking device while keeping visible clock synced on minute boundaries
+        alarmManager.set(
+            AlarmManager.RTC,
+            nextMinuteMillis,
+            pendingIntent,
         )
-            .setConstraints(constraints)
-            .addTag(TAG_PERIODIC_SYNC)
-            .build()
-
-        workManager.enqueueUniquePeriodicWork(
-            UNIQUE_PERIODIC_WORK,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            periodicRequest,
-        )
-
-        scheduleAlarmFallback(clampedMinutes)
     }
 
     fun scheduleAlarmFallback(intervalMinutes: Long) {
@@ -134,10 +155,24 @@ class WidgetUpdateScheduler(
         )
     }
 
+    private fun buildClockAlarmPendingIntent(): PendingIntent {
+        val intent = Intent(context, WidgetAlarmReceiver::class.java).apply {
+            action = ACTION_WIDGET_CLOCK_TICK
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            CLOCK_ALARM_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     companion object {
         const val UNIQUE_PERIODIC_WORK = "yasno_weather_periodic_sync"
         const val TAG_PERIODIC_SYNC = "tag_weather_periodic_sync"
         const val ACTION_WIDGET_ALARM_SYNC = "com.example.action.WIDGET_ALARM_SYNC"
+        const val ACTION_WIDGET_CLOCK_TICK = "com.example.action.WIDGET_CLOCK_TICK"
         private const val ALARM_REQUEST_CODE = 4201
+        private const val CLOCK_ALARM_REQUEST_CODE = 4202
     }
 }

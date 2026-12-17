@@ -4,10 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.util.TypedValue
-import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -17,7 +14,6 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
-import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.background
@@ -26,6 +22,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -54,7 +51,7 @@ import java.util.Locale
 /**
  * Compact Yandex-inspired two-column Glance widget layout matching WidgetLivePreview.
  * Strictly follows WidgetConfig flags with no LocalSize checks, no weight Spacers,
- * large fontScale-aware typography, and <= 7 direct children per container.
+ * native Glance Text clock + day/night row, and <= 6 direct children per container.
  */
 @Composable
 fun WeatherWidgetRoot(
@@ -62,6 +59,7 @@ fun WeatherWidgetRoot(
     forecast: WeatherForecast?,
     backgroundBitmap: Bitmap?,
     is4x4: Boolean,
+    nowMillis: Long = System.currentTimeMillis(),
 ) {
     val context = LocalContext.current
     val condition = forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
@@ -86,13 +84,13 @@ fun WeatherWidgetRoot(
             )
         }
 
-        // Main Column: max 5 direct children
+        // Main Column: strictly <= 5 direct children
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            // Row 1: Header (city, time + settings & refresh buttons)
+            // Child 1: Header (city, time + settings & refresh buttons)
             HeaderRow(
                 context = context,
                 config = config,
@@ -101,16 +99,16 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Row 2 (4x4 only): Horizontal compact clock + date
+            // Child 2 (4x4 only): Native Glance clock (HH:mm) + Russian date (E, d MMM)
             if (is4x4 && config.showClockAndDate) {
                 ClockRow(
-                    context = context,
                     colors = colors,
                     scale = scale,
+                    nowMillis = nowMillis,
                 )
             }
 
-            // Row 3: Two-column weather fact (Left = icon+temp+day/night, Right = metrics)
+            // Child 3: Two-column weather fact (Left = icon+temp+day/night, Right = metrics)
             CurrentWeatherRow(
                 config = config,
                 forecast = forecast,
@@ -118,7 +116,7 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Row 4: Hourly forecast (5 or 6 slots)
+            // Child 4: Hourly forecast (5 or 6 slots)
             if (config.showHourlyForecast && forecast != null && forecast.hourly.isNotEmpty()) {
                 HourlySection(
                     items = forecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
@@ -127,7 +125,7 @@ fun WeatherWidgetRoot(
                 )
             }
 
-            // Row 5 (4x4 only): Weekly forecast (5 or 7 rows)
+            // Child 5 (4x4 only): Weekly forecast (5 or 7 rows)
             if (is4x4 && config.showWeeklyForecast && forecast != null && forecast.daily.isNotEmpty()) {
                 DailySection(
                     items = forecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
@@ -230,25 +228,40 @@ private fun HeaderRow(
 
 @Composable
 private fun ClockRow(
-    context: Context,
     colors: ResolvedWidgetColors,
     scale: Float,
+    nowMillis: Long,
 ) {
-    val remoteViews = RemoteViews(context.packageName, R.layout.widget_clock_block).apply {
-        setTextColor(R.id.widget_clock_time, colors.primaryText.toArgb())
-        setTextColor(R.id.widget_clock_date, colors.secondaryText.toArgb())
-        setTextViewTextSize(R.id.widget_clock_time, TypedValue.COMPLEX_UNIT_SP, 32f * scale)
-        setTextViewTextSize(R.id.widget_clock_date, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
-    }
+    val ruLocale = Locale.forLanguageTag("ru-RU")
+    val zonedNow = Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault())
+    val timeText = zonedNow.format(DateTimeFormatter.ofPattern("HH:mm", ruLocale))
+    val dateText = zonedNow.format(DateTimeFormatter.ofPattern("E, d MMM", ruLocale))
+        .replaceFirstChar { it.titlecase(ruLocale) }
+        .trimEnd('.')
+
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AndroidRemoteViews(
-            remoteViews = remoteViews,
-            modifier = GlanceModifier.fillMaxWidth(),
+        Text(
+            text = timeText,
+            maxLines = 1,
+            style = TextStyle(
+                color = ColorProvider(colors.primaryText),
+                fontSize = (30f * scale).sp,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Spacer(modifier = GlanceModifier.width(8.dp))
+        Text(
+            text = dateText,
+            maxLines = 1,
+            style = TextStyle(
+                color = ColorProvider(colors.secondaryText),
+                fontSize = (13f * scale).sp,
+            ),
         )
     }
 }
@@ -300,7 +313,10 @@ private fun CurrentWeatherRow(
             },
             horizontalAlignment = Alignment.Start,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Image(
                     provider = ImageProvider(cur.condition.iconRes),
                     contentDescription = cur.condition.titleRu,
@@ -320,11 +336,14 @@ private fun CurrentWeatherRow(
             if (config.showDayNightTemp) {
                 Text(
                     text = "Днём ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} · Ночью ${WeatherFormatter.formatSignedTemp(cur.nightTempC)}",
+                    maxLines = 1,
                     style = TextStyle(
                         color = secondaryProvider,
                         fontSize = (11f * scale).sp,
                     ),
-                    maxLines = 1,
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp),
                 )
             }
         }

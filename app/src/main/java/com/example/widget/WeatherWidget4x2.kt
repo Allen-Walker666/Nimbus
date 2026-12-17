@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,40 +59,45 @@ class WeatherWidget4x2 : GlanceAppWidget() {
 
         provideContent {
             val revision = currentState<Preferences>()[WeatherSyncWorker.KEY_WIDGET_REVISION] ?: 0L
-            var loadedRevision by remember { mutableLongStateOf(revision) }
-            var renderedState by remember {
-                mutableStateOf(Triple(initialConfig, initialForecast, initialBg))
-            }
+            val liveConfig by container.dataStore
+                .widgetConfigFlow(appWidgetId, WidgetSizeType.SIZE_4X2)
+                .collectAsState(initial = initialConfig)
 
-            LaunchedEffect(revision) {
-                if (revision != loadedRevision) {
-                    val freshConfig = container.dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X2)
-                    var freshForecast = container.dataStore.getCachedWeather(freshConfig.location.locationKey)
-                    if (freshForecast == null) {
+            var loadedRevision by remember { mutableLongStateOf(revision) }
+            var loadedConfig by remember { mutableStateOf(initialConfig) }
+            var renderedForecast by remember { mutableStateOf(initialForecast) }
+            var renderedBg by remember { mutableStateOf(initialBg) }
+
+            LaunchedEffect(revision, liveConfig) {
+                if (revision != loadedRevision || liveConfig != loadedConfig) {
+                    val cityChanged = liveConfig.location.locationKey != loadedConfig.location.locationKey
+                    var freshForecast = container.dataStore.getCachedWeather(liveConfig.location.locationKey)
+                    if (freshForecast == null || (revision != loadedRevision && cityChanged)) {
                         freshForecast = withTimeoutOrNull(8_000L) {
-                            container.weatherRepository.getWeatherWithFallback(freshConfig.location, appWidgetId).forecast
-                        }
+                            container.weatherRepository.getWeatherWithFallback(liveConfig.location, appWidgetId).forecast
+                        } ?: freshForecast
                     }
                     val freshCondition = freshForecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
                     val freshBg = withContext(Dispatchers.Default) {
                         WidgetBackgroundRenderer.renderBackground(
                             context = context,
-                            config = freshConfig,
+                            config = liveConfig,
                             condition = freshCondition,
                             widthPx = 320,
                             heightPx = 180,
                         )
                     }
-                    renderedState = Triple(freshConfig, freshForecast, freshBg)
+                    renderedForecast = freshForecast
+                    renderedBg = freshBg
+                    loadedConfig = liveConfig
                     loadedRevision = revision
                 }
             }
 
-            val (cfg, fc, bg) = renderedState
             WeatherWidgetRoot(
-                config = cfg,
-                forecast = fc,
-                backgroundBitmap = bg,
+                config = liveConfig,
+                forecast = renderedForecast,
+                backgroundBitmap = renderedBg,
                 is4x4 = false,
             )
         }

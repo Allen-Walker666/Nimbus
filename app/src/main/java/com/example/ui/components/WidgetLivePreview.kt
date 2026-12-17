@@ -313,10 +313,12 @@ private fun PreviewClockBlock(
     secondaryColor: Color,
     scale: Float,
 ) {
-    val nowTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+    val ruLocale = Locale.forLanguageTag("ru-RU")
+    val nowTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm", ruLocale))
     val nowDate = java.time.LocalDate.now()
-        .format(DateTimeFormatter.ofPattern("EE, d MMM", Locale.forLanguageTag("ru-RU")))
-        .replaceFirstChar { it.uppercase() }
+        .format(DateTimeFormatter.ofPattern("E, d MMM", ruLocale))
+        .replaceFirstChar { it.titlecase(ruLocale) }
+        .trimEnd('.')
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -326,9 +328,9 @@ private fun PreviewClockBlock(
         Text(
             text = nowTime,
             color = primaryColor,
-            fontSize = (32f * scale).sp,
+            fontSize = (30f * scale).sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = (34f * scale).sp,
+            lineHeight = (32f * scale).sp,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(

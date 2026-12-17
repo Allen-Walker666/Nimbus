@@ -84,5 +84,6 @@ class WeatherSyncWorker(
     companion object {
         const val KEY_WIDGET_ID = "target_widget_id"
         val KEY_WIDGET_REVISION = longPreferencesKey("widget_revision_ts")
+        val KEY_CLOCK_TICK = longPreferencesKey("widget_clock_tick_ts")
     }
 }
