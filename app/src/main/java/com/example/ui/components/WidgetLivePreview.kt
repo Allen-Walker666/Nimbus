@@ -481,42 +481,32 @@ private fun PreviewWeeklyList(
     secondaryColor: Color,
     scale: Float,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
+    Row(modifier = Modifier.fillMaxWidth()) {
         items.forEach { day ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = day.dayOfWeekShort,
-                    color = primaryColor,
-                    fontSize = (12f * scale).sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1.3f),
+                    color = secondaryColor,
+                    fontSize = (10.5f * scale).sp,
                     maxLines = 1,
+                    overflow = TextOverflow.Clip,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Image(
                     painter = painterResource(day.condition.iconRes),
                     contentDescription = day.condition.titleRu,
                     modifier = Modifier.size(16.dp),
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (day.precipitationProbability > 0) "${day.precipitationProbability}%" else "",
-                    color = secondaryColor,
-                    fontSize = (11f * scale).sp,
-                    modifier = Modifier
-                        .weight(0.7f)
-                        .padding(horizontal = 4.dp),
-                    maxLines = 1,
-                )
-                Text(
-                    text = "${WeatherFormatter.formatSignedTemp(day.tempNightC)} / ${WeatherFormatter.formatSignedTemp(day.tempDayC)}",
+                    text = "${WeatherFormatter.formatSignedTemp(day.tempDayC)}/${WeatherFormatter.formatSignedTemp(day.tempNightC)}",
                     color = primaryColor,
-                    fontSize = (12f * scale).sp,
+                    fontSize = (10.5f * scale).sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
         }

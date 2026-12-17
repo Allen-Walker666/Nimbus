@@ -485,53 +485,41 @@ private fun DailySection(
                 .background(dividerProvider),
         ) {}
 
-        // 5 or 7 Row children (strictly <= 7)
-        Column(
+        // 5 or 7 equal-weight columns (strictly <= 7 children)
+        Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(top = 3.dp),
+                .padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             for (day in items) {
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = GlanceModifier.defaultWeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = day.dayOfWeekShort,
                         style = TextStyle(
-                            color = primaryProvider,
-                            fontSize = (12f * scale).sp,
-                            fontWeight = FontWeight.Medium,
+                            color = secondaryProvider,
+                            fontSize = (10.5f * scale).sp,
+                            textAlign = TextAlign.Center,
                         ),
                         maxLines = 1,
-                        modifier = GlanceModifier.defaultWeight(),
                     )
                     Image(
                         provider = ImageProvider(day.condition.iconRes),
                         contentDescription = day.condition.titleRu,
-                        modifier = GlanceModifier.size(16.dp),
-                    )
-                    Text(
-                        text = if (day.precipitationProbability > 0) "${day.precipitationProbability}%" else "",
-                        style = TextStyle(
-                            color = secondaryProvider,
-                            fontSize = (11f * scale).sp,
-                            textAlign = TextAlign.Center,
-                        ),
-                        maxLines = 1,
                         modifier = GlanceModifier
-                            .padding(horizontal = 4.dp)
-                            .width(42.dp),
+                            .padding(vertical = 2.dp)
+                            .size(16.dp),
                     )
                     Text(
-                        text = "${WeatherFormatter.formatSignedTemp(day.tempNightC)} / ${WeatherFormatter.formatSignedTemp(day.tempDayC)}",
+                        text = "${WeatherFormatter.formatSignedTemp(day.tempDayC)}/${WeatherFormatter.formatSignedTemp(day.tempNightC)}",
                         style = TextStyle(
                             color = primaryProvider,
-                            fontSize = (12f * scale).sp,
+                            fontSize = (10.5f * scale).sp,
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.End,
+                            textAlign = TextAlign.Center,
                         ),
                         maxLines = 1,
                     )
