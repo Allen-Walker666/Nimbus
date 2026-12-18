@@ -396,14 +396,16 @@ private fun PreviewCenterWeatherBlock(
             Spacer(modifier = Modifier.width(8.dp))
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 val metricSize = (12f * scale).sp
+                val metricLineHeight = (14f * scale).sp
                 if (config.showFeelsLike) {
                     Text(
                         text = "Ощущается ${WeatherFormatter.formatSignedTemp(current.feelsLikeC)}",
                         color = primaryColor,
                         fontSize = metricSize,
+                        lineHeight = metricLineHeight,
                         maxLines = 1,
                     )
                 }
@@ -412,6 +414,7 @@ private fun PreviewCenterWeatherBlock(
                         text = "Ветер ${current.windSpeedMs} м/с, ${current.windDirectionRu}",
                         color = primaryColor,
                         fontSize = metricSize,
+                        lineHeight = metricLineHeight,
                         maxLines = 1,
                     )
                 }
@@ -420,6 +423,7 @@ private fun PreviewCenterWeatherBlock(
                         text = "Влажность ${current.humidityPercent}%",
                         color = primaryColor,
                         fontSize = metricSize,
+                        lineHeight = metricLineHeight,
                         maxLines = 1,
                     )
                 }
@@ -428,6 +432,7 @@ private fun PreviewCenterWeatherBlock(
                         text = "${current.pressureMmHg} мм рт. ст.",
                         color = primaryColor,
                         fontSize = metricSize,
+                        lineHeight = metricLineHeight,
                         maxLines = 1,
                     )
                 }

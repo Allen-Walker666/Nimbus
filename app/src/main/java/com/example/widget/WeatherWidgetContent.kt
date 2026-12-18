@@ -13,6 +13,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
@@ -51,7 +52,7 @@ import java.util.Locale
 /**
  * Compact Yandex-inspired two-column Glance widget layout matching WidgetLivePreview.
  * Strictly follows WidgetConfig flags with no LocalSize checks, no weight Spacers,
- * native Glance Text clock + day/night row, and <= 6 direct children per container.
+ * native Glance Text clock + day/night row, separated click targets, and <= 6 direct children per container.
  */
 @Composable
 fun WeatherWidgetRoot(
@@ -66,14 +67,9 @@ fun WeatherWidgetRoot(
     val colors = WidgetAppearanceResolver.resolveColors(config, condition)
     val scale = config.fontScalePercent.coerceIn(90, 130) / 100f
 
-    val openMainIntent = Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-    }
-
+    // Root Box and background Image have NO clickable modifier so child click targets are never intercepted
     Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .clickable(actionStartActivity(openMainIntent)),
+        modifier = GlanceModifier.fillMaxSize(),
     ) {
         if (backgroundBitmap != null) {
             Image(
@@ -90,7 +86,7 @@ fun WeatherWidgetRoot(
                 .fillMaxSize()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            // Child 1: Header (city, time + settings & refresh buttons)
+            // Child 1: Header (city/time -> MainActivity, gear -> Config, refresh -> RefreshWidgetAction)
             HeaderRow(
                 context = context,
                 config = config,
@@ -99,7 +95,7 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Child 2 (4x4 only): Native Glance clock (HH:mm) + Russian date (E, d MMM)
+            // Child 2 (4x4 only): Native Glance clock (HH:mm) + Russian date (E, d MMM) -> system Clock app
             if (is4x4 && config.showClockAndDate) {
                 ClockRow(
                     colors = colors,
@@ -108,7 +104,7 @@ fun WeatherWidgetRoot(
                 )
             }
 
-            // Child 3: Two-column weather fact (Left = icon+temp+day/night, Right = metrics)
+            // Child 3: Two-column weather fact -> MainActivity
             CurrentWeatherRow(
                 config = config,
                 forecast = forecast,
@@ -116,7 +112,7 @@ fun WeatherWidgetRoot(
                 scale = scale,
             )
 
-            // Child 4: Hourly forecast (5 or 6 slots)
+            // Child 4: Hourly forecast (5 or 6 slots) -> MainActivity
             if (config.showHourlyForecast && forecast != null && forecast.hourly.isNotEmpty()) {
                 HourlySection(
                     items = forecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
@@ -125,7 +121,7 @@ fun WeatherWidgetRoot(
                 )
             }
 
-            // Child 5 (4x4 only): Weekly forecast (5 or 7 rows)
+            // Child 5 (4x4 only): Weekly forecast (5 or 7 columns) -> MainActivity
             if (is4x4 && config.showWeeklyForecast && forecast != null && forecast.daily.isNotEmpty()) {
                 DailySection(
                     items = forecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
@@ -166,7 +162,7 @@ private fun HeaderRow(
         ""
     }
 
-    // HeaderRow: max 3 direct children
+    // HeaderRow: max 3 direct children with separate click zones
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -181,7 +177,9 @@ private fun HeaderRow(
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
-            modifier = GlanceModifier.defaultWeight(),
+            modifier = GlanceModifier
+                .defaultWeight()
+                .clickable(actionStartActivity<MainActivity>()),
         )
 
         if (config.showSettingsButton) {
@@ -242,7 +240,8 @@ private fun ClockRow(
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(bottom = 2.dp),
+            .padding(bottom = 2.dp)
+            .clickable(actionRunCallback<OpenClockAction>()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -281,7 +280,8 @@ private fun CurrentWeatherRow(
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 6.dp)
+                .clickable(actionStartActivity<MainActivity>()),
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -301,7 +301,8 @@ private fun CurrentWeatherRow(
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp)
+            .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left column: icon (34dp) + current temp (34sp Bold) and day/night line (11sp)
@@ -356,7 +357,7 @@ private fun CurrentWeatherRow(
                     .background(dividerProvider),
             ) {}
 
-            // Right column: compact readable metrics (12sp * scale)
+            // Right column: compact readable metrics with minimal vertical gap (12sp * scale)
             Column(
                 modifier = GlanceModifier
                     .defaultWeight()
@@ -369,6 +370,7 @@ private fun CurrentWeatherRow(
                         text = "Ощущается ${WeatherFormatter.formatSignedTemp(cur.feelsLikeC)}",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
                     )
                 }
                 if (config.showWind) {
@@ -376,6 +378,7 @@ private fun CurrentWeatherRow(
                         text = "Ветер ${cur.windSpeedMs} м/с, ${cur.windDirectionRu}",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
                     )
                 }
                 if (config.showHumidity) {
@@ -383,6 +386,7 @@ private fun CurrentWeatherRow(
                         text = "Влажность ${cur.humidityPercent}%",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
                     )
                 }
                 if (config.showPressure) {
@@ -390,6 +394,7 @@ private fun CurrentWeatherRow(
                         text = "${cur.pressureMmHg} мм рт. ст.",
                         style = TextStyle(color = primaryProvider, fontSize = metricSize),
                         maxLines = 1,
+                        modifier = GlanceModifier.fillMaxWidth(),
                     )
                 }
             }
@@ -410,7 +415,8 @@ private fun HourlySection(
     Column(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = 4.dp)
+            .clickable(actionStartActivity<MainActivity>()),
     ) {
         Box(
             modifier = GlanceModifier
@@ -476,7 +482,8 @@ private fun DailySection(
     Column(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = 4.dp)
+            .clickable(actionStartActivity<MainActivity>()),
     ) {
         Box(
             modifier = GlanceModifier
