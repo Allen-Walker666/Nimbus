@@ -321,7 +321,7 @@ private fun CurrentWeatherRow(
                 Image(
                     provider = ImageProvider(cur.condition.iconRes),
                     contentDescription = cur.condition.titleRu,
-                    modifier = GlanceModifier.size(34.dp),
+                    modifier = GlanceModifier.size(38.dp),
                 )
                 Text(
                     text = WeatherFormatter.formatSignedTemp(cur.temperatureC),
@@ -451,7 +451,7 @@ private fun HourlySection(
                         contentDescription = item.condition.titleRu,
                         modifier = GlanceModifier
                             .padding(vertical = 2.dp)
-                            .size(18.dp),
+                            .size(22.dp),
                     )
                     Text(
                         text = WeatherFormatter.formatSignedTemp(item.temperatureC),
@@ -518,7 +518,7 @@ private fun DailySection(
                         contentDescription = day.condition.titleRu,
                         modifier = GlanceModifier
                             .padding(vertical = 2.dp)
-                            .size(16.dp),
+                            .size(20.dp),
                     )
                     Text(
                         text = "${WeatherFormatter.formatSignedTemp(day.tempDayC)}/${WeatherFormatter.formatSignedTemp(day.tempNightC)}",

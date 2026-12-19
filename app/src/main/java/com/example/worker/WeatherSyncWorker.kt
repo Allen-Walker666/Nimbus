@@ -30,13 +30,20 @@ class WeatherSyncWorker(
         val widget4x4 = WeatherWidget4x4()
 
         var anySuccess = false
+        val evaluatedLocationKeys = mutableSetOf<String>()
 
         for (glanceId in ids4x2) {
             val appWidgetId = glanceManager.getAppWidgetId(glanceId)
             if (targetWidgetId > 0 && appWidgetId != targetWidgetId) continue
             val config = dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X2)
             val result = repo.getWeatherWithFallback(config.location, appWidgetId)
-            if (result.forecast != null) anySuccess = true
+            val forecast = result.forecast
+            if (forecast != null) {
+                anySuccess = true
+                if (!result.usedCache && evaluatedLocationKeys.add(forecast.location.locationKey)) {
+                    container.weatherAlertManager.evaluateAndNotify(forecast)
+                }
+            }
             updateAppWidgetState(applicationContext, glanceId) { prefs ->
                 prefs[KEY_WIDGET_REVISION] = System.currentTimeMillis()
             }
@@ -48,7 +55,13 @@ class WeatherSyncWorker(
             if (targetWidgetId > 0 && appWidgetId != targetWidgetId) continue
             val config = dataStore.getWidgetConfig(appWidgetId, WidgetSizeType.SIZE_4X4)
             val result = repo.getWeatherWithFallback(config.location, appWidgetId)
-            if (result.forecast != null) anySuccess = true
+            val forecast = result.forecast
+            if (forecast != null) {
+                anySuccess = true
+                if (!result.usedCache && evaluatedLocationKeys.add(forecast.location.locationKey)) {
+                    container.weatherAlertManager.evaluateAndNotify(forecast)
+                }
+            }
             updateAppWidgetState(applicationContext, glanceId) { prefs ->
                 prefs[KEY_WIDGET_REVISION] = System.currentTimeMillis()
             }
@@ -59,10 +72,14 @@ class WeatherSyncWorker(
         if (targetWidgetId <= 0) {
             val activeCity = dataStore.getAllWidgetConfigs().firstOrNull()?.location
             if (activeCity == null) {
-                repo.getWeatherWithFallback(
+                val res = repo.getWeatherWithFallback(
                     location = com.example.model.CityLocation.MOSCOW,
                     widgetId = 0,
                 )
+                val forecast = res.forecast
+                if (forecast != null && !res.usedCache && evaluatedLocationKeys.add(forecast.location.locationKey)) {
+                    container.weatherAlertManager.evaluateAndNotify(forecast)
+                }
             }
             // Re-arm AlarmManager fallback
             val minInterval = dataStore.getAllWidgetConfigs()

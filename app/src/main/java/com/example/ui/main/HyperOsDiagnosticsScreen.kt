@@ -1,10 +1,16 @@
 package com.example.ui.main
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +36,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Schedule
@@ -46,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.example.model.WeatherAlertSettings
 import com.example.model.WidgetUpdateLogEntry
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.SuccessGreen
@@ -79,10 +89,29 @@ fun HyperOsDiagnosticsScreen(
     onRefreshAllWidgets: () -> Unit,
     onRefreshStatus: () -> Unit,
     onClearLogs: () -> Unit,
+    onUpdateAlertSettings: ((WeatherAlertSettings) -> WeatherAlertSettings) -> Unit,
+    onSendTestNotification: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var apiKeyDraft by remember(state.yandexApiKey) { mutableStateOf(state.yandexApiKey) }
+    var hasNotifPermission by remember { mutableStateOf(checkNotificationPermission(context)) }
+    var pendingTestAfterGrant by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotifPermission = granted || checkNotificationPermission(context)
+        if (granted) {
+            onUpdateAlertSettings { it.copy(alertsEnabled = true) }
+            if (pendingTestAfterGrant) {
+                pendingTestAfterGrant = false
+                onSendTestNotification()
+            }
+        } else {
+            pendingTestAfterGrant = false
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -238,6 +267,143 @@ fun HyperOsDiagnosticsScreen(
                                 softWrap = true,
                                 overflow = TextOverflow.Visible,
                                 textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 2.5: Weather Change Alert Notifications
+            item {
+                val alerts = state.alertSettings
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Уведомления о погоде",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+
+                        AlertToggleRow(
+                            title = "Уведомления о смене погоды",
+                            checked = alerts.alertsEnabled,
+                            testTag = "alerts_master_switch",
+                            onCheckedChange = { checked ->
+                                if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    onUpdateAlertSettings { it.copy(alertsEnabled = checked) }
+                                }
+                            },
+                        )
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
+                            Text(
+                                text = "Для доставки на Android 13–17 требуется разрешение на уведомления.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WarningAmber,
+                            )
+                        }
+
+                        if (alerts.alertsEnabled) {
+                            HorizontalDivider(thickness = 0.5.dp)
+
+                            AlertToggleRow(
+                                title = "Потепление / похолодание",
+                                checked = alerts.tempChangeEnabled,
+                                testTag = "alerts_temp_switch",
+                                onCheckedChange = { checked ->
+                                    onUpdateAlertSettings { it.copy(tempChangeEnabled = checked) }
+                                },
+                            )
+
+                            if (alerts.tempChangeEnabled) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Порог:",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    listOf(3, 5, 7).forEach { threshold ->
+                                        FilterChip(
+                                            selected = alerts.tempThresholdC == threshold,
+                                            onClick = {
+                                                onUpdateAlertSettings { it.copy(tempThresholdC = threshold) }
+                                            },
+                                            label = { Text("$threshold°") },
+                                            modifier = Modifier.testTag("alerts_threshold_$threshold"),
+                                        )
+                                    }
+                                }
+                            }
+
+                            AlertToggleRow(
+                                title = "Осадки: дождь и снег",
+                                checked = alerts.precipitationEnabled,
+                                testTag = "alerts_precip_switch",
+                                onCheckedChange = { checked ->
+                                    onUpdateAlertSettings { it.copy(precipitationEnabled = checked) }
+                                },
+                            )
+
+                            AlertToggleRow(
+                                title = "Тихие часы 23:00–07:00",
+                                checked = alerts.quietHoursEnabled,
+                                testTag = "alerts_quiet_hours_switch",
+                                onCheckedChange = { checked ->
+                                    onUpdateAlertSettings { it.copy(quietHoursEnabled = checked) }
+                                },
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                hasNotifPermission = checkNotificationPermission(context)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPermission) {
+                                    pendingTestAfterGrant = true
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    onSendTestNotification()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("alerts_test_button"),
+                        ) {
+                            Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Тестовое уведомление",
+                                maxLines = 2,
+                                softWrap = true,
+                                overflow = TextOverflow.Visible,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        state.alertStatusMessage?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -492,4 +658,43 @@ private fun openAppDetailsSettings(context: Context) {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
     runCatching { context.startActivity(fallback) }
+}
+
+@Composable
+private fun AlertToggleRow(
+    title: String,
+    checked: Boolean,
+    testTag: String,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag),
+        )
+    }
+}
+
+private fun checkNotificationPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
 }

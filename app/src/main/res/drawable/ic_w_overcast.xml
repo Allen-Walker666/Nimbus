@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Back dark slate cloud layer -->
+    <path android:pathData="M21,28h15.5c3.6,0 6.5,-2.8 6.5,-6.3 0,-3.2 -2.4,-5.8 -5.5,-6.2 -1,-4.1 -4.7,-7.1 -9.1,-7.1 -4.3,0 -8,2.9 -9.1,6.9 -3,0.5 -5.3,3.1 -5.3,6.3 0,3.5 2.9,6.4 7,6.4z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="28"
+                android:endY="28"
+                android:startX="28"
+                android:startY="8.4"
+                android:type="linear">
+                <item android:color="#FF90A4AE" android:offset="0.0" />
+                <item android:color="#FF546E7A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Front graphite overcast cloud layer -->
+    <path android:pathData="M13,39h19.8c4.5,0 8.2,-3.5 8.2,-7.9 0,-4 -3,-7.3 -7,-7.8 -1.2,-5.1 -5.8,-8.9 -11.3,-8.9 -5.1,0 -9.5,3.3 -11,8 -0.6,-0.1 -1.2,-0.2 -1.7,-0.2 -4.4,0 -8,3.8 -8,8.4 0,4.6 3.6,8.4 8,8.4z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="22"
+                android:endY="39"
+                android:startX="21"
+                android:startY="14.4"
+                android:type="linear">
+                <item android:color="#FFDCE5EC" android:offset="0.0" />
+                <item android:color="#FF90A4AE" android:offset="0.48" />
+                <item android:color="#FF455A64" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft lower shadow -->
+    <path
+        android:fillAlpha="0.35"
+        android:fillColor="#FF263238"
+        android:pathData="M10.2,37.4c0.8,1 1.8,1.6 2.8,1.6h19.8c3.6,0 6.6,-2.3 7.7,-5.5 -1.8,2.1 -4.6,3.4 -7.7,3.4H13c-1,0 -2,0.2 -2.8,0.5z" />
+</vector>

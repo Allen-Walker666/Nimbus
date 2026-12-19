@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Warm halo around sun -->
+    <path android:pathData="M31.5,16.5m-12.5,0a12.5,12.5 0,1 1,25 0a12.5,12.5 0,1 1,-25 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="31.5"
+                android:centerY="16.5"
+                android:gradientRadius="12.5"
+                android:type="radial">
+                <item android:color="#55FFD54F" android:offset="0.0" />
+                <item android:color="#00FF9800" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Sun rays -->
+    <path
+        android:fillColor="#FFFFCA28"
+        android:pathData="M31.5,4.2a1.3,1.3 0,0 1,1.3 1.3v2a1.3,1.3 0,1 1,-2.6 0v-2a1.3,1.3 0,0 1,1.3 -1.3zM42.5,16.5a1.3,1.3 0,0 1,-1.3 1.3h-2a1.3,1.3 0,1 1,0 -2.6h2a1.3,1.3 0,0 1,1.3 1.3zM39.5,8.5a1.3,1.3 0,0 1,0 1.8l-1.4,1.4a1.3,1.3 0,1 1,-1.8 -1.8l1.4,-1.4a1.3,1.3 0,0 1,1.8 0zM23.5,8.5a1.3,1.3 0,0 1,1.8 0l1.4,1.4a1.3,1.3 0,1 1,-1.8 1.8l-1.4,-1.4a1.3,1.3 0,0 1,0 -1.8z" />
+
+    <!-- Sun behind cloud -->
+    <path android:pathData="M31.5,17.2m-7.8,0a7.8,7.8 0,1 1,15.6 0a7.8,7.8 0,1 1,-15.6 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="29"
+                android:centerY="14.5"
+                android:gradientRadius="10.5"
+                android:type="radial">
+                <item android:color="#FFFFF59D" android:offset="0.0" />
+                <item android:color="#FFFFB300" android:offset="0.65" />
+                <item android:color="#FFFF7043" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Main foreground cloud -->
+    <path android:pathData="M14.5,38h19.8c4.5,0 8.2,-3.5 8.2,-7.9 0,-4 -3,-7.3 -7,-7.8 -1.2,-5.2 -5.9,-9.1 -11.5,-9.1 -5.2,0 -9.6,3.4 -11.1,8.1 -0.6,-0.1 -1.2,-0.2 -1.8,-0.2 -4.6,0 -8.3,3.8 -8.3,8.5 0,4.6 3.7,8.4 8.3,8.4z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="38"
+                android:startX="22"
+                android:startY="14"
+                android:type="linear">
+                <item android:color="#FFFFFFFF" android:offset="0.0" />
+                <item android:color="#FFE8F1FA" android:offset="0.58" />
+                <item android:color="#FFB0C4D8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle cloud top highlight -->
+    <path
+        android:fillAlpha="0.55"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16,20c1.9,-3.3 5.2,-5.3 8.9,-5.3 4.2,0 7.9,2.7 9.4,6.6 -2,-2.9 -5.4,-4.7 -9.2,-4.7 -3.6,0 -6.9,1.7 -9.1,4.4z" />
+
+    <!-- Bottom blue-grey shadow rim -->
+    <path
+        android:fillAlpha="0.28"
+        android:fillColor="#FF607D8B"
+        android:pathData="M11.1,36.2c0.9,1.1 2.2,1.8 3.4,1.8h19.8c3.6,0 6.7,-2.4 7.8,-5.7 -1.8,2.2 -4.6,3.6 -7.8,3.6H14.5c-1.2,0 -2.4,0.1 -3.4,0.3z" />
+</vector>

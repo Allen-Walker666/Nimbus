@@ -62,26 +62,37 @@ enum class WeatherCondition(
     val titleRu: String,
     @DrawableRes val iconRes: Int,
 ) {
-    CLEAR_DAY("Ясно", R.drawable.ic_weather_clear_day),
-    CLEAR_NIGHT("Ясно", R.drawable.ic_weather_clear_night),
-    PARTLY_CLOUDY_DAY("Малооблачно", R.drawable.ic_weather_partly_cloudy_day),
-    PARTLY_CLOUDY_NIGHT("Малооблачно", R.drawable.ic_weather_partly_cloudy_night),
-    CLOUDY("Облачно", R.drawable.ic_weather_cloudy),
-    FOG("Туман", R.drawable.ic_weather_fog),
-    DRIZZLE("Морось", R.drawable.ic_weather_drizzle),
-    RAIN("Дождь", R.drawable.ic_weather_rain),
-    SNOW("Снег", R.drawable.ic_weather_snow),
-    SLEET("Дождь со снегом", R.drawable.ic_weather_sleet),
-    THUNDERSTORM("Гроза", R.drawable.ic_weather_thunderstorm);
+    CLEAR_DAY("Ясно", R.drawable.ic_w_clear_day),
+    CLEAR_NIGHT("Ясно", R.drawable.ic_w_clear_night),
+    PARTLY_CLOUDY_DAY("Малооблачно", R.drawable.ic_w_partly_cloudy_day),
+    PARTLY_CLOUDY_NIGHT("Малооблачно", R.drawable.ic_w_partly_cloudy_night),
+    CLOUDY("Облачно", R.drawable.ic_w_cloudy),
+    OVERCAST("Пасмурно", R.drawable.ic_w_overcast),
+    FOG("Туман", R.drawable.ic_w_fog),
+    DRIZZLE("Морось", R.drawable.ic_w_rain),
+    RAIN("Дождь", R.drawable.ic_w_rain),
+    HEAVY_RAIN("Ливень", R.drawable.ic_w_heavy_rain),
+    SNOW("Снег", R.drawable.ic_w_snow),
+    SLEET("Дождь со снегом", R.drawable.ic_w_sleet),
+    THUNDERSTORM("Гроза", R.drawable.ic_w_thunder);
+
+    val isPrecipitation: Boolean
+        get() = this == DRIZZLE ||
+            this == RAIN ||
+            this == HEAVY_RAIN ||
+            this == SNOW ||
+            this == SLEET ||
+            this == THUNDERSTORM
 
     companion object {
         fun fromWmoCode(code: Int, isDay: Boolean): WeatherCondition = when (code) {
             0 -> if (isDay) CLEAR_DAY else CLEAR_NIGHT
             1, 2 -> if (isDay) PARTLY_CLOUDY_DAY else PARTLY_CLOUDY_NIGHT
-            3 -> CLOUDY
+            3 -> OVERCAST
             45, 48 -> FOG
             51, 53, 55, 56, 57 -> DRIZZLE
-            61, 63, 65, 80, 81, 82 -> RAIN
+            61, 63, 80 -> RAIN
+            65, 81, 82 -> HEAVY_RAIN
             66, 67 -> SLEET
             71, 73, 75, 77, 85, 86 -> SNOW
             95, 96, 99 -> THUNDERSTORM
@@ -92,9 +103,11 @@ enum class WeatherCondition(
             when (condition.lowercase()) {
                 "clear" -> if (isDay) CLEAR_DAY else CLEAR_NIGHT
                 "partly-cloudy" -> if (isDay) PARTLY_CLOUDY_DAY else PARTLY_CLOUDY_NIGHT
-                "cloudy", "overcast" -> CLOUDY
+                "cloudy" -> CLOUDY
+                "overcast" -> OVERCAST
                 "light-rain", "drizzle" -> DRIZZLE
-                "rain", "moderate-rain", "heavy-rain", "continuous-heavy-rain", "showers" -> RAIN
+                "rain", "moderate-rain" -> RAIN
+                "heavy-rain", "continuous-heavy-rain", "showers" -> HEAVY_RAIN
                 "wet-snow", "hail" -> SLEET
                 "light-snow", "snow", "snow-showers" -> SNOW
                 "thunderstorm", "thunderstorm-with-rain", "thunderstorm-with-hail" -> THUNDERSTORM
@@ -212,6 +225,25 @@ data class WidgetUpdateLogEntry(
     val httpStatus: Int,
     val success: Boolean,
     val errorMessage: String? = null,
+)
+
+@Serializable
+data class WeatherAlertSettings(
+    val alertsEnabled: Boolean = true,
+    val tempChangeEnabled: Boolean = true,
+    val tempThresholdC: Int = 5, // 3, 5, 7
+    val precipitationEnabled: Boolean = true,
+    val quietHoursEnabled: Boolean = true, // 23:00 - 07:00
+)
+
+@Serializable
+data class WeatherAlertState(
+    val lastAlertType: String = "",
+    val lastAlertTimestampMillis: Long = 0L,
+    val lastObservedTempC: Int? = null,
+    val lastObservedCondition: WeatherCondition? = null,
+    val lastObservedAtMillis: Long = 0L,
+    val lastObservedLocationKey: String = "",
 )
 
 object WeatherFormatter {

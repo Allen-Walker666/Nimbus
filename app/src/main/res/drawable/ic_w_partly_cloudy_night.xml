@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+
+    <!-- Crescent moon behind cloud -->
+    <path android:pathData="M31,7.5c-5.2,0.5 -9.2,4.9 -9.2,10.2 0,5.6 4.6,10.2 10.2,10.2 2.9,0 5.6,-1.2 7.4,-3.2 -0.9,0.2 -1.7,0.4 -2.6,0.4 -4.9,0 -8.9,-4 -8.9,-8.9 0,-3.3 1.8,-6.2 4.6,-7.7 -0.5,-0.4 -1,-0.8 -1.5,-1z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="39"
+                android:endY="27"
+                android:startX="23"
+                android:startY="8"
+                android:type="linear">
+                <item android:color="#FFFFF3B0" android:offset="0.0" />
+                <item android:color="#FFFFCA4B" android:offset="0.55" />
+                <item android:color="#FF90CAF9" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Small star -->
+    <path
+        android:fillColor="#FFFFEB99"
+        android:pathData="M40.5,11.5l0.7,1.8 1.8,0.7 -1.8,0.7 -0.7,1.8 -0.7,-1.8 -1.8,-0.7 1.8,-0.7z" />
+
+    <!-- Dark silver-blue cloud -->
+    <path android:pathData="M14.2,38.5h19.6c4.4,0 8,-3.5 8,-7.8 0,-3.9 -2.9,-7.1 -6.8,-7.7 -1.2,-5.1 -5.8,-8.9 -11.2,-8.9 -5,0 -9.4,3.3 -10.9,7.9 -0.6,-0.1 -1.1,-0.2 -1.7,-0.2 -4.5,0 -8.2,3.7 -8.2,8.4 0,4.5 3.7,8.3 8.2,8.3z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="24"
+                android:endY="38.5"
+                android:startX="22"
+                android:startY="14"
+                android:type="linear">
+                <item android:color="#FFCFD8DC" android:offset="0.0" />
+                <item android:color="#FF90A4AE" android:offset="0.55" />
+                <item android:color="#FF546E7A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Silver rim highlight -->
+    <path
+        android:fillAlpha="0.32"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.8,20.5c1.8,-3.2 5,-5.1 8.6,-5.1 4,0 7.6,2.6 9,6.4 -2,-2.8 -5.2,-4.5 -8.9,-4.5 -3.5,0 -6.6,1.6 -8.7,3.2z" />
+</vector>

@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.model.CityLocation
+import com.example.model.WeatherAlertSettings
 import com.example.model.WeatherForecast
 import com.example.model.WidgetConfig
 import com.example.model.WidgetSizeType
@@ -54,6 +55,8 @@ data class MainUiState(
     val isCheckingUpdate: Boolean = false,
     val updateStatusMessage: String? = null,
     val downloadState: DownloadState = DownloadState.Idle,
+    val alertSettings: WeatherAlertSettings = WeatherAlertSettings(),
+    val alertStatusMessage: String? = null,
 )
 
 class MainViewModel(
@@ -99,6 +102,11 @@ class MainViewModel(
         viewModelScope.launch {
             container.dataStore.allWidgetConfigsFlow.collect {
                 refreshActiveWidgetsList()
+            }
+        }
+        viewModelScope.launch {
+            container.dataStore.weatherAlertSettingsFlow.collect { settings ->
+                _uiState.update { it.copy(alertSettings = settings) }
             }
         }
         viewModelScope.launch {
@@ -230,6 +238,27 @@ class MainViewModel(
     fun clearLogs() {
         viewModelScope.launch {
             container.dataStore.clearUpdateLogs()
+        }
+    }
+
+    fun updateAlertSettings(transform: (WeatherAlertSettings) -> WeatherAlertSettings) {
+        val updated = transform(_uiState.value.alertSettings)
+        _uiState.update { it.copy(alertSettings = updated, alertStatusMessage = null) }
+        viewModelScope.launch {
+            container.dataStore.saveWeatherAlertSettings(updated)
+        }
+    }
+
+    fun sendTestAlertNotification() {
+        val sent = container.weatherAlertManager.sendTestNotification()
+        _uiState.update {
+            it.copy(
+                alertStatusMessage = if (sent) {
+                    "Тестовое уведомление отправлено"
+                } else {
+                    "Нет разрешения на уведомления — включите его в настройках системы"
+                }
+            )
         }
     }
 

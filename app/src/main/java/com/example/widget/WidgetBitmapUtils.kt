@@ -40,8 +40,10 @@ object WidgetAppearanceResolver {
         WeatherCondition.PARTLY_CLOUDY_DAY -> 0xFF2B67AA.toInt() to 0xFF6BA2D9.toInt()
         WeatherCondition.PARTLY_CLOUDY_NIGHT -> 0xFF1A2847.toInt() to 0xFF344A73.toInt()
         WeatherCondition.CLOUDY, WeatherCondition.FOG -> 0xFF475569.toInt() to 0xFF6B7C93.toInt()
+        WeatherCondition.OVERCAST -> 0xFF334155.toInt() to 0xFF526378.toInt()
         WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.SLEET ->
             0xFF2B4366.toInt() to 0xFF4B698F.toInt()
+        WeatherCondition.HEAVY_RAIN -> 0xFF1E324F.toInt() to 0xFF3B557A.toInt()
         WeatherCondition.SNOW -> 0xFF4B6D91.toInt() to 0xFF83A7CA.toInt()
         WeatherCondition.THUNDERSTORM -> 0xFF1F233D.toInt() to 0xFF3E3B66.toInt()
     }

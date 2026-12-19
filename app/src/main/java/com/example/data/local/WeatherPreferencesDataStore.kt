@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.remote.NetworkModule
 import com.example.model.CityLocation
+import com.example.model.WeatherAlertSettings
+import com.example.model.WeatherAlertState
 import com.example.model.WeatherForecast
 import com.example.model.WidgetConfig
 import com.example.model.WidgetSizeType
@@ -36,6 +38,8 @@ class WeatherPreferencesDataStore(
     private val keyCachedWeatherMap = stringPreferencesKey("cached_weather_map_json")
     private val keyUpdateLogs = stringPreferencesKey("widget_update_logs_json")
     private val keyLastUpdateCheck = androidx.datastore.preferences.core.longPreferencesKey("last_update_check_millis")
+    private val keyWeatherAlertSettings = stringPreferencesKey("weather_alert_settings_json")
+    private val keyWeatherAlertState = stringPreferencesKey("weather_alert_state_json")
 
     private fun widgetConfigKey(appWidgetId: Int) =
         stringPreferencesKey("widget_config_$appWidgetId")
@@ -60,6 +64,12 @@ class WeatherPreferencesDataStore(
 
     val updateLogsFlow: Flow<List<WidgetUpdateLogEntry>> = context.weatherDataStore.data.map { prefs ->
         decodeLogs(prefs[keyUpdateLogs])
+    }
+
+    val weatherAlertSettingsFlow: Flow<WeatherAlertSettings> = context.weatherDataStore.data.map { prefs ->
+        prefs[keyWeatherAlertSettings]?.let { raw ->
+            runCatching { json.decodeFromString(WeatherAlertSettings.serializer(), raw) }.getOrNull()
+        } ?: WeatherAlertSettings()
     }
 
     val allWidgetConfigsFlow: Flow<List<WidgetConfig>> = context.weatherDataStore.data.map { prefs ->
@@ -176,6 +186,29 @@ class WeatherPreferencesDataStore(
     suspend fun setLastUpdateCheckMillis(timestampMillis: Long) {
         context.weatherDataStore.edit { prefs ->
             prefs[keyLastUpdateCheck] = timestampMillis
+        }
+    }
+
+    suspend fun getWeatherAlertSettings(): WeatherAlertSettings {
+        return weatherAlertSettingsFlow.first()
+    }
+
+    suspend fun saveWeatherAlertSettings(settings: WeatherAlertSettings) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[keyWeatherAlertSettings] = json.encodeToString(WeatherAlertSettings.serializer(), settings)
+        }
+    }
+
+    suspend fun getWeatherAlertState(): WeatherAlertState {
+        val raw = context.weatherDataStore.data.first()[keyWeatherAlertState] ?: return WeatherAlertState()
+        return runCatching {
+            json.decodeFromString(WeatherAlertState.serializer(), raw)
+        }.getOrDefault(WeatherAlertState())
+    }
+
+    suspend fun saveWeatherAlertState(state: WeatherAlertState) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[keyWeatherAlertState] = json.encodeToString(WeatherAlertState.serializer(), state)
         }
     }
 

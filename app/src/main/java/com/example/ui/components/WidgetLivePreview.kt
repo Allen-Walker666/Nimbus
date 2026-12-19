@@ -365,7 +365,7 @@ private fun PreviewCenterWeatherBlock(
                 Image(
                     painter = painterResource(current.condition.iconRes),
                     contentDescription = current.condition.titleRu,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(38.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -464,7 +464,7 @@ private fun PreviewHourlyRow(
                 Image(
                     painter = painterResource(slot.condition.iconRes),
                     contentDescription = slot.condition.titleRu,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -503,7 +503,7 @@ private fun PreviewWeeklyList(
                 Image(
                     painter = painterResource(day.condition.iconRes),
                     contentDescription = day.condition.titleRu,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

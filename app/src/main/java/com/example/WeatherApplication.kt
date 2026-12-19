@@ -11,6 +11,7 @@ import com.example.data.remote.NetworkModule
 import com.example.data.repository.LocationHelper
 import com.example.data.repository.WeatherRepository
 import com.example.widget.WeatherWidget4x4
+import com.example.worker.WeatherAlertManager
 import com.example.worker.WidgetUpdateScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,10 @@ class AppContainer(context: Context) {
         WidgetUpdateScheduler(appContext, dataStore)
     }
 
+    val weatherAlertManager: WeatherAlertManager by lazy {
+        WeatherAlertManager(appContext, dataStore)
+    }
+
     val updateManager: com.nimbus.weather.updater.UpdateManager by lazy {
         com.nimbus.weather.updater.UpdateManager(appContext, dataStore)
     }
@@ -69,6 +74,7 @@ class WeatherApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.weatherAlertManager.ensureNotificationChannel()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_TIME_CHANGED)

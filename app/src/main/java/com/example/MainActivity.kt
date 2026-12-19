@@ -126,6 +126,8 @@ private fun MainAppShell(viewModel: MainViewModel) {
                 onRefreshAllWidgets = viewModel::triggerRefreshAllWidgets,
                 onRefreshStatus = viewModel::refreshDiagnosticsStatus,
                 onClearLogs = viewModel::clearLogs,
+                onUpdateAlertSettings = viewModel::updateAlertSettings,
+                onSendTestNotification = viewModel::sendTestAlertNotification,
                 modifier = Modifier.padding(innerPadding),
             )
         }
