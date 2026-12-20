@@ -83,6 +83,7 @@ class WeatherWidget4x4 : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val revision = prefs[WeatherSyncWorker.KEY_WIDGET_REVISION] ?: 0L
             val clockTick = prefs[WeatherSyncWorker.KEY_CLOCK_TICK] ?: 0L
+            val isRefreshing = prefs[WeatherSyncWorker.KEY_IS_REFRESHING] ?: false
             val liveConfig by container.dataStore
                 .widgetConfigFlow(appWidgetId, WidgetSizeType.SIZE_4X4)
                 .collectAsState(initial = initialConfig)
@@ -125,6 +126,7 @@ class WeatherWidget4x4 : GlanceAppWidget() {
                 backgroundBitmap = renderedBg,
                 is4x4 = true,
                 nowMillis = nowMillis,
+                isRefreshing = isRefreshing,
             )
         }
     }

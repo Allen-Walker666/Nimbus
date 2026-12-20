@@ -128,6 +128,8 @@ private fun MainAppShell(viewModel: MainViewModel) {
                 onClearLogs = viewModel::clearLogs,
                 onUpdateAlertSettings = viewModel::updateAlertSettings,
                 onSendTestNotification = viewModel::sendTestAlertNotification,
+                onUpdateAppAppearance = viewModel::updateAppAppearance,
+                onPickAppBackgroundPhoto = viewModel::onAppBackgroundPhotoPicked,
                 modifier = Modifier.padding(innerPadding),
             )
         }

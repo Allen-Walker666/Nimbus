@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Schedule
@@ -69,8 +71,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.model.AppAppearanceSettings
+import com.example.model.BackgroundPreset
 import com.example.model.WeatherAlertSettings
+import com.example.model.WeatherCondition
 import com.example.model.WidgetUpdateLogEntry
+import com.example.ui.components.BackgroundPresetGallery
+import com.example.ui.components.IconPackSelectorSection
 import com.example.ui.theme.ErrorRed
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningAmber
@@ -91,6 +98,8 @@ fun HyperOsDiagnosticsScreen(
     onClearLogs: () -> Unit,
     onUpdateAlertSettings: ((WeatherAlertSettings) -> WeatherAlertSettings) -> Unit,
     onSendTestNotification: () -> Unit,
+    onUpdateAppAppearance: ((AppAppearanceSettings) -> AppAppearanceSettings) -> Unit,
+    onPickAppBackgroundPhoto: (Uri) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -110,6 +119,14 @@ fun HyperOsDiagnosticsScreen(
             }
         } else {
             pendingTestAfterGrant = false
+        }
+    }
+
+    val appPhotoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            onPickAppBackgroundPhoto(uri)
         }
     }
 
@@ -370,6 +387,15 @@ fun HyperOsDiagnosticsScreen(
                                     onUpdateAlertSettings { it.copy(quietHoursEnabled = checked) }
                                 },
                             )
+
+                            AlertToggleRow(
+                                title = "Яркое уведомление (звук + вибрация + всплывающее окно)",
+                                checked = alerts.highPriorityAlert,
+                                testTag = "alerts_high_priority_switch",
+                                onCheckedChange = { checked ->
+                                    onUpdateAlertSettings { it.copy(highPriorityAlert = checked) }
+                                },
+                            )
                         }
 
                         OutlinedButton(
@@ -406,6 +432,86 @@ fun HyperOsDiagnosticsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                    }
+                }
+            }
+
+            // Section 2.75: App Appearance (Icon Packs with previews, Background Gallery, Weather Animation)
+            item {
+                val appAppearance = state.appAppearance
+                val currentCondition = state.forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(20.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Оформление приложения",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+
+                        AlertToggleRow(
+                            title = "Живая анимация погоды на экране",
+                            checked = appAppearance.enableAppWeatherAnimation,
+                            testTag = "app_weather_anim_switch",
+                            onCheckedChange = { checked ->
+                                onUpdateAppAppearance { it.copy(enableAppWeatherAnimation = checked) }
+                            },
+                        )
+
+                        HorizontalDivider(thickness = 0.5.dp)
+
+                        IconPackSelectorSection(
+                            selectedPack = appAppearance.iconPack,
+                            onSelectPack = { pack ->
+                                onUpdateAppAppearance { it.copy(iconPack = pack) }
+                            },
+                        )
+
+                        HorizontalDivider(thickness = 0.5.dp)
+
+                        Text(
+                            text = "Фон главного экрана приложения",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        BackgroundPresetGallery(
+                            selectedPreset = appAppearance.backgroundPreset,
+                            currentCondition = currentCondition,
+                            customColorArgb = appAppearance.customBgColorArgb,
+                            customImagePath = appAppearance.customImagePath,
+                            opacityPercent = appAppearance.bgOpacityPercent,
+                            onSelectPreset = { preset ->
+                                onUpdateAppAppearance { it.copy(backgroundPreset = preset) }
+                            },
+                            onCustomColorChange = { argb ->
+                                onUpdateAppAppearance {
+                                    it.copy(
+                                        backgroundPreset = BackgroundPreset.CUSTOM_COLOR,
+                                        customBgColorArgb = argb,
+                                    )
+                                }
+                            },
+                            onOpacityChange = { opacity ->
+                                onUpdateAppAppearance { it.copy(bgOpacityPercent = opacity) }
+                            },
+                            onPickPhoto = {
+                                appPhotoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            showOpacitySlider = true,
+                        )
                     }
                 }
             }

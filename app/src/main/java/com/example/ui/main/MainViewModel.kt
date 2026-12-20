@@ -7,7 +7,11 @@ import android.os.PowerManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import android.net.Uri
 import com.example.AppContainer
+import com.example.data.local.ImageCompressionHelper
+import com.example.model.AppAppearanceSettings
+import com.example.model.BackgroundPreset
 import com.example.model.CityLocation
 import com.example.model.WeatherAlertSettings
 import com.example.model.WeatherForecast
@@ -57,6 +61,7 @@ data class MainUiState(
     val downloadState: DownloadState = DownloadState.Idle,
     val alertSettings: WeatherAlertSettings = WeatherAlertSettings(),
     val alertStatusMessage: String? = null,
+    val appAppearance: AppAppearanceSettings = AppAppearanceSettings(),
 )
 
 class MainViewModel(
@@ -107,6 +112,11 @@ class MainViewModel(
         viewModelScope.launch {
             container.dataStore.weatherAlertSettingsFlow.collect { settings ->
                 _uiState.update { it.copy(alertSettings = settings) }
+            }
+        }
+        viewModelScope.launch {
+            container.dataStore.appAppearanceFlow.collect { appearance ->
+                _uiState.update { it.copy(appAppearance = appearance) }
             }
         }
         viewModelScope.launch {
@@ -250,15 +260,43 @@ class MainViewModel(
     }
 
     fun sendTestAlertNotification() {
-        val sent = container.weatherAlertManager.sendTestNotification()
-        _uiState.update {
-            it.copy(
-                alertStatusMessage = if (sent) {
-                    "Тестовое уведомление отправлено"
-                } else {
-                    "Нет разрешения на уведомления — включите его в настройках системы"
+        viewModelScope.launch {
+            val sent = container.weatherAlertManager.sendTestNotification()
+            _uiState.update {
+                it.copy(
+                    alertStatusMessage = if (sent) {
+                        "Тестовое уведомление отправлено"
+                    } else {
+                        "Нет разрешения на уведомления — включите его в настройках системы"
+                    }
+                )
+            }
+        }
+    }
+
+    fun updateAppAppearance(transform: (AppAppearanceSettings) -> AppAppearanceSettings) {
+        val updated = transform(_uiState.value.appAppearance)
+        _uiState.update { it.copy(appAppearance = updated) }
+        viewModelScope.launch {
+            container.dataStore.saveAppAppearance(updated)
+        }
+    }
+
+    fun onAppBackgroundPhotoPicked(uri: Uri) {
+        viewModelScope.launch {
+            val res = ImageCompressionHelper.compressAndSaveAppBackground(appContext, uri)
+            res.onSuccess { savedPath ->
+                updateAppAppearance {
+                    it.copy(
+                        backgroundPreset = BackgroundPreset.CUSTOM_IMAGE,
+                        customImagePath = savedPath,
+                    )
                 }
-            )
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(errorMessage = "Ошибка загрузки фона: ${err.localizedMessage}")
+                }
+            }
         }
     }
 

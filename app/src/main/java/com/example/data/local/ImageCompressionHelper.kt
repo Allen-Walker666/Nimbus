@@ -65,6 +65,16 @@ object ImageCompressionHelper {
         }
     }
 
+    suspend fun compressAndSaveAppBackground(
+        context: Context,
+        sourceUri: Uri,
+    ): Result<String> = compressAndSaveWidgetBackground(
+        context = context,
+        appWidgetId = 0,
+        sourceUri = sourceUri,
+        aspectRatio = null,
+    )
+
     fun deleteWidgetBackground(context: Context, appWidgetId: Int) {
         val bgDir = File(context.filesDir, WIDGET_BG_DIR)
         if (!bgDir.exists()) return

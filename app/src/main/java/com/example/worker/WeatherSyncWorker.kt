@@ -46,6 +46,7 @@ class WeatherSyncWorker(
             }
             updateAppWidgetState(applicationContext, glanceId) { prefs ->
                 prefs[KEY_WIDGET_REVISION] = System.currentTimeMillis()
+                prefs[KEY_IS_REFRESHING] = false
             }
             widget4x2.update(applicationContext, glanceId)
         }
@@ -64,6 +65,7 @@ class WeatherSyncWorker(
             }
             updateAppWidgetState(applicationContext, glanceId) { prefs ->
                 prefs[KEY_WIDGET_REVISION] = System.currentTimeMillis()
+                prefs[KEY_IS_REFRESHING] = false
             }
             widget4x4.update(applicationContext, glanceId)
         }
@@ -102,5 +104,6 @@ class WeatherSyncWorker(
         const val KEY_WIDGET_ID = "target_widget_id"
         val KEY_WIDGET_REVISION = longPreferencesKey("widget_revision_ts")
         val KEY_CLOCK_TICK = longPreferencesKey("widget_clock_tick_ts")
+        val KEY_IS_REFRESHING = androidx.datastore.preferences.core.booleanPreferencesKey("widget_is_refreshing")
     }
 }

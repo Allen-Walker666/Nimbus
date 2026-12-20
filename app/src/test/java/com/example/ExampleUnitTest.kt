@@ -72,4 +72,24 @@ class ExampleUnitTest {
         assertEquals(false, com.nimbus.weather.updater.UpdateManager.isNewerVersion("v1.0.0", "1.0.0"))
         assertEquals(false, com.nimbus.weather.updater.UpdateManager.isNewerVersion("0.9.9", "1.0.0"))
     }
+
+    @Test
+    fun updateManager_parsesRussianChangelogBullets() {
+        val raw = """
+            ### Что нового в v1.0.12
+            - chore: обновление [skip ci]
+            - feat: добавлены наборы иконок погоды
+            * fix(widget): исправлен отступ заголовка
+            - **Full Changelog**: https://github.com/Allen-Walker666/Nimbus/compare/v1.0.11...v1.0.12
+            - compare/v1.0.11...v1.0.12
+        """.trimIndent()
+        val bullets = com.nimbus.weather.updater.UpdateManager.parseChangelogBullets(raw)
+        assertEquals(
+            listOf(
+                "Добавлены наборы иконок погоды",
+                "Исправлен отступ заголовка",
+            ),
+            bullets,
+        )
+    }
 }

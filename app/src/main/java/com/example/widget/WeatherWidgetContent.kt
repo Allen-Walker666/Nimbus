@@ -4,7 +4,9 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -15,6 +17,8 @@ import androidx.glance.LocalContext
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.background
@@ -42,8 +46,10 @@ import com.example.model.HourlyForecastItem
 import com.example.model.WeatherCondition
 import com.example.model.WeatherForecast
 import com.example.model.WeatherFormatter
+import com.example.model.WeatherIconPack
 import com.example.model.WidgetConfig
 import com.example.ui.config.WidgetConfigActivity
+import com.example.ui.icons.WeatherIconManager
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -61,6 +67,7 @@ fun WeatherWidgetRoot(
     backgroundBitmap: Bitmap?,
     is4x4: Boolean,
     nowMillis: Long = System.currentTimeMillis(),
+    isRefreshing: Boolean = false,
 ) {
     val context = LocalContext.current
     val condition = forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
@@ -93,6 +100,7 @@ fun WeatherWidgetRoot(
                 forecast = forecast,
                 colors = colors,
                 scale = scale,
+                isRefreshing = isRefreshing,
             )
 
             // Child 2 (4x4 only): Native Glance clock (HH:mm) + Russian date (E, d MMM) -> system Clock app
@@ -106,6 +114,7 @@ fun WeatherWidgetRoot(
 
             // Child 3: Two-column weather fact -> MainActivity
             CurrentWeatherRow(
+                context = context,
                 config = config,
                 forecast = forecast,
                 colors = colors,
@@ -115,7 +124,10 @@ fun WeatherWidgetRoot(
             // Child 4: Hourly forecast (5 or 6 slots) -> MainActivity
             if (config.showHourlyForecast && forecast != null && forecast.hourly.isNotEmpty()) {
                 HourlySection(
+                    context = context,
                     items = forecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
+                    iconPack = config.iconPack,
+                    enableAnimation = config.enableWidgetAnimation,
                     colors = colors,
                     scale = scale,
                 )
@@ -124,7 +136,10 @@ fun WeatherWidgetRoot(
             // Child 5 (4x4 only): Weekly forecast (5 or 7 columns) -> MainActivity
             if (is4x4 && config.showWeeklyForecast && forecast != null && forecast.daily.isNotEmpty()) {
                 DailySection(
+                    context = context,
                     items = forecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
+                    iconPack = config.iconPack,
+                    enableAnimation = config.enableWidgetAnimation,
                     colors = colors,
                     scale = scale,
                 )
@@ -140,6 +155,7 @@ private fun HeaderRow(
     forecast: WeatherForecast?,
     colors: ResolvedWidgetColors,
     scale: Float,
+    isRefreshing: Boolean,
 ) {
     val primaryProvider = ColorProvider(colors.primaryText)
     val secondaryProvider = ColorProvider(colors.secondaryText)
@@ -154,7 +170,9 @@ private fun HeaderRow(
             append(config.location.name)
             append(", ")
             append(timeLabel)
-            if (forecast?.isCached == true) {
+            if (isRefreshing) {
+                append(" · обновление…")
+            } else if (forecast?.isCached == true) {
                 append(" (кэш)")
             }
         }
@@ -213,12 +231,21 @@ private fun HeaderRow(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_refresh),
-                    contentDescription = context.getString(R.string.action_refresh),
-                    colorFilter = ColorFilter.tint(primaryProvider),
-                    modifier = GlanceModifier.size(18.dp),
-                )
+                if (isRefreshing && config.enableWidgetAnimation) {
+                    CircularProgressIndicator(
+                        color = primaryProvider,
+                        modifier = GlanceModifier.size(16.dp),
+                    )
+                } else {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_refresh),
+                        contentDescription = context.getString(R.string.action_refresh),
+                        colorFilter = ColorFilter.tint(
+                            if (isRefreshing) secondaryProvider else primaryProvider
+                        ),
+                        modifier = GlanceModifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -267,6 +294,7 @@ private fun ClockRow(
 
 @Composable
 private fun CurrentWeatherRow(
+    context: Context,
     config: WidgetConfig,
     forecast: WeatherForecast?,
     colors: ResolvedWidgetColors,
@@ -318,10 +346,12 @@ private fun CurrentWeatherRow(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    provider = ImageProvider(cur.condition.iconRes),
-                    contentDescription = cur.condition.titleRu,
-                    modifier = GlanceModifier.size(38.dp),
+                WidgetWeatherIcon(
+                    context = context,
+                    condition = cur.condition,
+                    iconPack = config.iconPack,
+                    enableAnimation = config.enableWidgetAnimation,
+                    iconSize = 38.dp,
                 )
                 Text(
                     text = WeatherFormatter.formatSignedTemp(cur.temperatureC),
@@ -404,7 +434,10 @@ private fun CurrentWeatherRow(
 
 @Composable
 private fun HourlySection(
+    context: Context,
     items: List<HourlyForecastItem>,
+    iconPack: WeatherIconPack,
+    enableAnimation: Boolean,
     colors: ResolvedWidgetColors,
     scale: Float,
 ) {
@@ -446,12 +479,13 @@ private fun HourlySection(
                         ),
                         maxLines = 1,
                     )
-                    Image(
-                        provider = ImageProvider(item.condition.iconRes),
-                        contentDescription = item.condition.titleRu,
-                        modifier = GlanceModifier
-                            .padding(vertical = 2.dp)
-                            .size(22.dp),
+                    WidgetWeatherIcon(
+                        context = context,
+                        condition = item.condition,
+                        iconPack = iconPack,
+                        enableAnimation = enableAnimation,
+                        iconSize = 22.dp,
+                        modifier = GlanceModifier.padding(vertical = 2.dp),
                     )
                     Text(
                         text = WeatherFormatter.formatSignedTemp(item.temperatureC),
@@ -471,7 +505,10 @@ private fun HourlySection(
 
 @Composable
 private fun DailySection(
+    context: Context,
     items: List<DailyForecastItem>,
+    iconPack: WeatherIconPack,
+    enableAnimation: Boolean,
     colors: ResolvedWidgetColors,
     scale: Float,
 ) {
@@ -513,12 +550,13 @@ private fun DailySection(
                         ),
                         maxLines = 1,
                     )
-                    Image(
-                        provider = ImageProvider(day.condition.iconRes),
-                        contentDescription = day.condition.titleRu,
-                        modifier = GlanceModifier
-                            .padding(vertical = 2.dp)
-                            .size(20.dp),
+                    WidgetWeatherIcon(
+                        context = context,
+                        condition = day.condition,
+                        iconPack = iconPack,
+                        enableAnimation = enableAnimation,
+                        iconSize = 20.dp,
+                        modifier = GlanceModifier.padding(vertical = 2.dp),
                     )
                     Text(
                         text = "${WeatherFormatter.formatSignedTemp(day.tempDayC)}/${WeatherFormatter.formatSignedTemp(day.tempNightC)}",
@@ -533,5 +571,36 @@ private fun DailySection(
                 }
             }
         }
+    }
+}
+
+/**
+ * Renders either a lightweight AnimatedVectorDrawable (via AndroidRemoteViews) when widget animation
+ * is enabled, or the static colored VectorDrawable for the chosen WeatherIconPack with zero colorFilter.
+ */
+@Composable
+private fun WidgetWeatherIcon(
+    context: Context,
+    condition: WeatherCondition,
+    iconPack: WeatherIconPack,
+    enableAnimation: Boolean,
+    iconSize: Dp,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    if (enableAnimation) {
+        val rv = RemoteViews(context.packageName, R.layout.widget_avd_icon).apply {
+            setImageViewResource(R.id.avd_icon_view, WeatherIconManager.animatedDrawableRes(condition))
+            setContentDescription(R.id.avd_icon_view, condition.titleRu)
+        }
+        AndroidRemoteViews(
+            remoteViews = rv,
+            modifier = modifier.size(iconSize),
+        )
+    } else {
+        Image(
+            provider = ImageProvider(WeatherIconManager.staticDrawableRes(condition, iconPack)),
+            contentDescription = condition.titleRu,
+            modifier = modifier.size(iconSize),
+        )
     }
 }

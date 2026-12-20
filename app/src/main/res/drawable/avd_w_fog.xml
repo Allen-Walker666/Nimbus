@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+            <path android:fillColor="#FFE2E8F0" android:pathData="M13.5,27h21c3.8,0 6.8,-2.9 6.8,-6.5 0,-3.3 -2.6,-6.1 -6,-6.4 -1.1,-4.1 -4.9,-7.1 -9.5,-7.1 -4.4,0 -8.1,2.8 -9.4,6.6 -0.5,-0.1 -1,-0.2 -1.5,-0.2 -3.8,0 -6.8,3 -6.8,6.8 0,3.8 3,6.8 5.4,6.8z" />
+            <group android:name="mist">
+                <path android:fillColor="#FFCBD5E1" android:pathData="M9,31.5h30a1.8,1.8 0,0 1,0 3.6H9a1.8,1.8 0,0 1,0 -3.6zM13,38h22a1.8,1.8 0,0 1,0 3.6H13a1.8,1.8 0,0 1,0 -3.6z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="mist" android:animation="@animator/anim_weather_sway" />
+</animated-vector>

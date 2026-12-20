@@ -199,6 +199,7 @@ class WidgetConfigViewModel(
                     it.copy(
                         config = it.config.copy(
                             backgroundMode = WidgetBackgroundMode.IMAGE,
+                            backgroundPreset = com.example.model.BackgroundPreset.CUSTOM_IMAGE,
                             customImagePath = savedPath,
                         ),
                         statusMessage = "Фон сжат и сохранён",

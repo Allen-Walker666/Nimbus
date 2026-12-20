@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.remote.NetworkModule
+import com.example.model.AppAppearanceSettings
 import com.example.model.CityLocation
 import com.example.model.WeatherAlertSettings
 import com.example.model.WeatherAlertState
@@ -40,6 +41,7 @@ class WeatherPreferencesDataStore(
     private val keyLastUpdateCheck = androidx.datastore.preferences.core.longPreferencesKey("last_update_check_millis")
     private val keyWeatherAlertSettings = stringPreferencesKey("weather_alert_settings_json")
     private val keyWeatherAlertState = stringPreferencesKey("weather_alert_state_json")
+    private val keyAppAppearance = stringPreferencesKey("app_appearance_settings_json")
 
     private fun widgetConfigKey(appWidgetId: Int) =
         stringPreferencesKey("widget_config_$appWidgetId")
@@ -70,6 +72,12 @@ class WeatherPreferencesDataStore(
         prefs[keyWeatherAlertSettings]?.let { raw ->
             runCatching { json.decodeFromString(WeatherAlertSettings.serializer(), raw) }.getOrNull()
         } ?: WeatherAlertSettings()
+    }
+
+    val appAppearanceFlow: Flow<AppAppearanceSettings> = context.weatherDataStore.data.map { prefs ->
+        prefs[keyAppAppearance]?.let { raw ->
+            runCatching { json.decodeFromString(AppAppearanceSettings.serializer(), raw) }.getOrNull()
+        } ?: AppAppearanceSettings()
     }
 
     val allWidgetConfigsFlow: Flow<List<WidgetConfig>> = context.weatherDataStore.data.map { prefs ->
@@ -209,6 +217,16 @@ class WeatherPreferencesDataStore(
     suspend fun saveWeatherAlertState(state: WeatherAlertState) {
         context.weatherDataStore.edit { prefs ->
             prefs[keyWeatherAlertState] = json.encodeToString(WeatherAlertState.serializer(), state)
+        }
+    }
+
+    suspend fun getAppAppearance(): AppAppearanceSettings {
+        return appAppearanceFlow.first()
+    }
+
+    suspend fun saveAppAppearance(settings: AppAppearanceSettings) {
+        context.weatherDataStore.edit { prefs ->
+            prefs[keyAppAppearance] = json.encodeToString(AppAppearanceSettings.serializer(), settings)
         }
     }
 

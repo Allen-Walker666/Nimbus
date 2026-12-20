@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+            <path android:fillColor="#FFFDE047" android:pathData="M29.8,9A14.8,14.8 0,1 0,38.8 30.2A11.8,11.8 0,0 1,29.8 9z" />
+            <path android:name="stars" android:fillColor="#FFFFFFFF" android:pathData="M36.5,9l1.2,2.8 2.8,1.2 -2.8,1.2 -1.2,2.8 -1.2,-2.8 -2.8,-1.2 2.8,-1.2zM13.5,13m-1.5,0a1.5,1.5 0,1 1,3 0a1.5,1.5 0,1 1,-3 0" />
+        </vector>
+    </aapt:attr>
+    <target android:name="stars" android:animation="@animator/anim_weather_twinkle" />
+</animated-vector>

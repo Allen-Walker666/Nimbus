@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.model.BackgroundPreset
 import com.example.model.CityLocation
 import com.example.model.CurrentWeather
 import com.example.model.DailyForecastItem
@@ -42,7 +43,7 @@ import com.example.model.HourlyForecastItem
 import com.example.model.WeatherCondition
 import com.example.model.WeatherForecast
 import com.example.model.WeatherFormatter
-import com.example.model.WidgetBackgroundMode
+import com.example.model.WeatherIconPack
 import com.example.model.WidgetConfig
 import com.example.model.WidgetSizeType
 import com.example.widget.WidgetAppearanceResolver
@@ -102,24 +103,9 @@ fun WidgetLivePreview(
                         ),
                 ) {
             // Background Layer
-            when (config.backgroundMode) {
-                WidgetBackgroundMode.DYNAMIC_WEATHER -> {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .alpha(opacityAlpha)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(colors.gradientTopArgb),
-                                        Color(colors.gradientBottomArgb),
-                                    )
-                                )
-                            )
-                    )
-                }
-
-                WidgetBackgroundMode.IMAGE -> {
+            val effectivePreset = config.effectiveBackgroundPreset()
+            when {
+                effectivePreset == BackgroundPreset.CUSTOM_IMAGE -> {
                     val file = config.customImagePath?.let { File(it) }
                     if (file != null && file.exists()) {
                         AsyncImage(
@@ -137,6 +123,22 @@ fun WidgetLivePreview(
                                 .background(colors.cardBaseColor),
                         )
                     }
+                }
+
+                colors.isGradientBackground -> {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .alpha(opacityAlpha)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(colors.gradientTopArgb),
+                                        Color(colors.gradientBottomArgb),
+                                    )
+                                )
+                            )
+                    )
                 }
 
                 else -> {
@@ -175,9 +177,15 @@ fun WidgetLivePreview(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Center Block
+                val effectivePreviewPack = if (config.enableWidgetAnimation) {
+                    WeatherIconPack.ANIMATED
+                } else {
+                    config.iconPack
+                }
                 PreviewCenterWeatherBlock(
                     config = config,
                     current = effectiveForecast.current,
+                    iconPack = effectivePreviewPack,
                     primaryColor = colors.primaryText,
                     secondaryColor = colors.secondaryText,
                     dividerColor = colors.dividerColor,
@@ -195,6 +203,7 @@ fun WidgetLivePreview(
                     Spacer(modifier = Modifier.height(6.dp))
                     PreviewHourlyRow(
                         items = effectiveForecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
+                        iconPack = effectivePreviewPack,
                         primaryColor = colors.primaryText,
                         secondaryColor = colors.secondaryText,
                         scale = scale,
@@ -212,6 +221,7 @@ fun WidgetLivePreview(
                     Spacer(modifier = Modifier.height(6.dp))
                     PreviewWeeklyList(
                         items = effectiveForecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
+                        iconPack = effectivePreviewPack,
                         primaryColor = colors.primaryText,
                         secondaryColor = colors.secondaryText,
                         scale = scale,
@@ -346,6 +356,7 @@ private fun PreviewClockBlock(
 private fun PreviewCenterWeatherBlock(
     config: WidgetConfig,
     current: CurrentWeather,
+    iconPack: WeatherIconPack,
     primaryColor: Color,
     secondaryColor: Color,
     dividerColor: Color,
@@ -362,8 +373,9 @@ private fun PreviewCenterWeatherBlock(
             horizontalAlignment = Alignment.Start,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(current.condition.iconRes),
+                WeatherIconView(
+                    condition = current.condition,
+                    iconPack = iconPack,
                     contentDescription = current.condition.titleRu,
                     modifier = Modifier.size(38.dp),
                 )
@@ -444,6 +456,7 @@ private fun PreviewCenterWeatherBlock(
 @Composable
 private fun PreviewHourlyRow(
     items: List<HourlyForecastItem>,
+    iconPack: WeatherIconPack,
     primaryColor: Color,
     secondaryColor: Color,
     scale: Float,
@@ -461,8 +474,9 @@ private fun PreviewHourlyRow(
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Image(
-                    painter = painterResource(slot.condition.iconRes),
+                WeatherIconView(
+                    condition = slot.condition,
+                    iconPack = iconPack,
                     contentDescription = slot.condition.titleRu,
                     modifier = Modifier.size(22.dp),
                 )
@@ -482,6 +496,7 @@ private fun PreviewHourlyRow(
 @Composable
 private fun PreviewWeeklyList(
     items: List<DailyForecastItem>,
+    iconPack: WeatherIconPack,
     primaryColor: Color,
     secondaryColor: Color,
     scale: Float,
@@ -500,8 +515,9 @@ private fun PreviewWeeklyList(
                     overflow = TextOverflow.Clip,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Image(
-                    painter = painterResource(day.condition.iconRes),
+                WeatherIconView(
+                    condition = day.condition,
+                    iconPack = iconPack,
                     contentDescription = day.condition.titleRu,
                     modifier = Modifier.size(20.dp),
                 )

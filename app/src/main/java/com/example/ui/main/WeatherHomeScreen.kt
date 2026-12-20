@@ -3,6 +3,10 @@ package com.example.ui.main
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,24 +72,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.example.BuildConfig
-import com.example.R
+import com.example.model.BackgroundPreset
 import com.example.model.WeatherCondition
 import com.example.model.WeatherForecast
 import com.example.model.WeatherFormatter
+import com.example.model.WeatherIconPack
+import com.example.ui.components.WeatherAnimationOverlay
+import com.example.ui.components.WeatherIconView
 import com.example.widget.WidgetAppearanceResolver
 import com.nimbus.weather.updater.DownloadState
+import com.nimbus.weather.updater.UpdateManager
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -118,10 +129,69 @@ fun WeatherHomeScreen(
         }
     }
 
+    val currentCondition = state.forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
+    val appAppearance = state.appAppearance
+    val bgColors = remember(appAppearance, currentCondition) {
+        WidgetAppearanceResolver.resolveAppBackgroundColors(appAppearance, currentCondition)
+    }
+    val bgAlpha = (appAppearance.bgOpacityPercent.coerceIn(0, 100) / 100f)
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        // Selected app background layer (dynamic time-of-day, preset gradient, custom color, or 720px photo)
+        when {
+            appAppearance.backgroundPreset == BackgroundPreset.CUSTOM_IMAGE && appAppearance.customImagePath != null -> {
+                val bgFile = remember(appAppearance.customImagePath) { File(appAppearance.customImagePath) }
+                if (bgFile.exists()) {
+                    AsyncImage(
+                        model = bgFile,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(bgAlpha),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(bgColors.cardBaseColor),
+                    )
+                }
+            }
+            bgColors.isGradientBackground -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(bgAlpha)
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(bgColors.gradientTopArgb),
+                                    Color(bgColors.gradientBottomArgb),
+                                )
+                            )
+                        )
+                )
+            }
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(bgColors.cardBaseColor),
+                )
+            }
+        }
+
+        // Lightweight animated weather Canvas layer (toggleable in settings)
+        WeatherAnimationOverlay(
+            condition = currentCondition,
+            enabled = appAppearance.enableAppWeatherAnimation,
+            modifier = Modifier.fillMaxSize(),
+        )
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,13 +228,19 @@ fun WeatherHomeScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = state.activeCity.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            AnimatedContent(
+                                targetState = state.activeCity.name,
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "city_name_transition",
                                 modifier = Modifier.weight(1f),
-                            )
+                            ) { cityName ->
+                                Text(
+                                    text = cityName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = "Выбрать город",
@@ -302,9 +378,22 @@ fun WeatherHomeScreen(
                     }
                 }
             } else {
-                // Hero Weather Card
+                // Hero Weather Card with smooth AnimatedContent transition
                 item {
-                    HeroWeatherCard(forecast = forecast)
+                    AnimatedContent(
+                        targetState = Triple(
+                            forecast.location.locationKey,
+                            forecast.current.temperatureC,
+                            forecast.current.condition,
+                        ),
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "hero_weather_transition",
+                    ) { _ ->
+                        HeroWeatherCard(
+                            forecast = forecast,
+                            iconPack = appAppearance.iconPack,
+                        )
+                    }
                 }
 
                 // Hourly forecast
@@ -335,8 +424,9 @@ fun WeatherHomeScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        Image(
-                                            painter = painterResource(slot.condition.iconRes),
+                                        WeatherIconView(
+                                            condition = slot.condition,
+                                            iconPack = appAppearance.iconPack,
                                             contentDescription = slot.condition.titleRu,
                                             modifier = Modifier.size(30.dp),
                                         )
@@ -432,8 +522,9 @@ fun WeatherHomeScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                        Image(
-                                            painter = painterResource(day.condition.iconRes),
+                                        WeatherIconView(
+                                            condition = day.condition,
+                                            iconPack = appAppearance.iconPack,
                                             contentDescription = day.condition.titleRu,
                                             modifier = Modifier.size(28.dp),
                                         )
@@ -571,24 +662,48 @@ fun WeatherHomeScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val bullets = remember(available.release.body) {
+                        UpdateManager.parseChangelogBullets(available.release.body).ifEmpty {
+                            listOf("Улучшения стабильности виджетов и исправление ошибок")
+                        }
+                    }
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(160.dp),
+                            .height(190.dp),
                     ) {
                         Column(
                             modifier = Modifier
                                 .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = available.release.body.ifBlank {
-                                    "Исправления ошибок и улучшения стабильности виджетов."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            bullets.forEach { bullet ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    Text(
+                                        text = "•",
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text(
+                                        text = bullet,
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 15.sp,
+                                            lineHeight = 20.sp,
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -788,7 +903,10 @@ fun WeatherHomeScreen(
 }
 
 @Composable
-private fun HeroWeatherCard(forecast: WeatherForecast) {
+private fun HeroWeatherCard(
+    forecast: WeatherForecast,
+    iconPack: WeatherIconPack,
+) {
     val cur = forecast.current
     val (topColor, bottomColor) = WidgetAppearanceResolver.dynamicWeatherGradientArgb(cur.condition)
     val timeText = Instant.ofEpochMilli(forecast.fetchedAtMillis)
@@ -858,8 +976,9 @@ private fun HeroWeatherCard(forecast: WeatherForecast) {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Image(
-                    painter = painterResource(cur.condition.iconRes),
+                WeatherIconView(
+                    condition = cur.condition,
+                    iconPack = iconPack,
                     contentDescription = cur.condition.titleRu,
                     modifier = Modifier.size(88.dp),
                 )

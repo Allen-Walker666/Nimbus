@@ -89,9 +89,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.appContainer
+import com.example.model.BackgroundPreset
+import com.example.model.WeatherCondition
 import com.example.model.WidgetBackgroundMode
 import com.example.model.WidgetSizeType
 import com.example.model.WidgetTextColorMode
+import com.example.ui.components.BackgroundPresetGallery
+import com.example.ui.components.IconPackSelectorSection
 import com.example.ui.components.WidgetLivePreview
 import com.example.ui.theme.YasnoPogodaTheme
 import kotlin.math.roundToInt
@@ -718,109 +722,78 @@ private fun AppearanceTab(
     onPickPhoto: () -> Unit,
 ) {
     val cfg = state.config
-    val colorSwatches = listOf(
-        0xFF1C1C1EL, 0xFF0F172AL, 0xFF1E3A5FL, 0xFF065F46L,
-        0xFF4C1D95L, 0xFF881337L, 0xFF78350FL, 0xFF334155L,
-        0xFFF5F5F7L, 0xFFE0F2FEL, 0xFFFEF3C7L, 0xFFFFFFFFL,
-    )
     val textSwatches = listOf(
         0xFFFFFFFFL, 0xFFE2E8F0L, 0xFFFEF08AL, 0xFFBAE6FDL,
         0xFF141416L, 0xFF1E3A8AL, 0xFFB91C1CL, 0xFF047857L,
     )
+    val currentCondition = state.forecast?.current?.condition ?: WeatherCondition.PARTLY_CLOUDY_DAY
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Text("Режим фона", style = MaterialTheme.typography.titleMedium)
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
             ) {
-                WidgetBackgroundMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = cfg.backgroundMode == mode,
-                        onClick = {
-                            if (mode == WidgetBackgroundMode.IMAGE && cfg.customImagePath == null) {
-                                onPickPhoto()
-                            } else {
-                                onUpdateConfig { it.copy(backgroundMode = mode) }
-                            }
-                        },
-                        label = { Text(mode.labelRu) },
-                    )
-                }
-            }
-
-            if (cfg.backgroundMode == WidgetBackgroundMode.CUSTOM_COLOR) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Палитра фона", style = MaterialTheme.typography.bodyMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    colorSwatches.forEach { argb ->
-                        val selected = cfg.customBgColorArgb == argb
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color(argb))
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    shape = CircleShape,
-                                )
-                                .clickable { onUpdateConfig { it.copy(customBgColorArgb = argb) } },
-                        )
+                Column(modifier = Modifier.padding(14.dp)) {
+                    ToggleSettingRow(
+                        title = "Анимация на виджете",
+                        checked = cfg.enableWidgetAnimation,
+                    ) { checked ->
+                        onUpdateConfig { it.copy(enableWidgetAnimation = checked) }
                     }
-                }
-            }
-
-            if (cfg.backgroundMode == WidgetBackgroundMode.IMAGE) {
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onPickPhoto,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("pick_gallery_photo_button"),
-                ) {
-                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (cfg.customImagePath != null) "Заменить картинку из галереи" else "Выбрать картинку из галереи",
-                        maxLines = 2,
-                        softWrap = true,
-                        overflow = TextOverflow.Visible,
-                        textAlign = TextAlign.Center,
+                        text = "По умолчанию выключено для экономии батареи HyperOS 4. На некоторых лаунчерах система может ограничивать анимации в фоне.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Прозрачность фона", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "${cfg.bgOpacityPercent}%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            Slider(
-                value = cfg.bgOpacityPercent.toFloat(),
-                onValueChange = { v -> onUpdateConfig { it.copy(bgOpacityPercent = v.roundToInt()) } },
-                valueRange = 0f..100f,
-                modifier = Modifier.testTag("bg_opacity_slider"),
+            IconPackSelectorSection(
+                selectedPack = cfg.iconPack,
+                onSelectPack = { pack ->
+                    onUpdateConfig { it.copy(iconPack = pack) }
+                },
+            )
+        }
+
+        item {
+            Text("Галерея фонов виджета", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(6.dp))
+            BackgroundPresetGallery(
+                selectedPreset = cfg.effectiveBackgroundPreset(),
+                currentCondition = currentCondition,
+                customColorArgb = cfg.customBgColorArgb,
+                customImagePath = cfg.customImagePath,
+                opacityPercent = cfg.bgOpacityPercent,
+                onSelectPreset = { preset ->
+                    onUpdateConfig {
+                        it.copy(
+                            backgroundPreset = preset,
+                            backgroundMode = preset.mode,
+                        )
+                    }
+                },
+                onCustomColorChange = { argb ->
+                    onUpdateConfig {
+                        it.copy(
+                            backgroundPreset = BackgroundPreset.CUSTOM_COLOR,
+                            backgroundMode = WidgetBackgroundMode.CUSTOM_COLOR,
+                            customBgColorArgb = argb,
+                        )
+                    }
+                },
+                onOpacityChange = { opacity ->
+                    onUpdateConfig { it.copy(bgOpacityPercent = opacity) }
+                },
+                onPickPhoto = onPickPhoto,
+                showOpacitySlider = true,
             )
         }
 

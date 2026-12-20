@@ -15,11 +15,14 @@ import android.view.WindowManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import com.example.model.AppAppearanceSettings
+import com.example.model.BackgroundPreset
 import com.example.model.WeatherCondition
 import com.example.model.WidgetBackgroundMode
 import com.example.model.WidgetConfig
 import com.example.model.WidgetTextColorMode
 import java.io.File
+import java.time.LocalTime
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -30,58 +33,87 @@ data class ResolvedWidgetColors(
     val cardBaseColor: Color,
     val gradientTopArgb: Int,
     val gradientBottomArgb: Int,
+    val isGradientBackground: Boolean = false,
 )
 
 object WidgetAppearanceResolver {
 
-    fun dynamicWeatherGradientArgb(condition: WeatherCondition): Pair<Int, Int> = when (condition) {
-        WeatherCondition.CLEAR_DAY -> 0xFF1A6BE6.toInt() to 0xFF53A8FB.toInt()
-        WeatherCondition.CLEAR_NIGHT -> 0xFF0E1B38.toInt() to 0xFF203664.toInt()
-        WeatherCondition.PARTLY_CLOUDY_DAY -> 0xFF2B67AA.toInt() to 0xFF6BA2D9.toInt()
-        WeatherCondition.PARTLY_CLOUDY_NIGHT -> 0xFF1A2847.toInt() to 0xFF344A73.toInt()
-        WeatherCondition.CLOUDY, WeatherCondition.FOG -> 0xFF475569.toInt() to 0xFF6B7C93.toInt()
-        WeatherCondition.OVERCAST -> 0xFF334155.toInt() to 0xFF526378.toInt()
-        WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.SLEET ->
-            0xFF2B4366.toInt() to 0xFF4B698F.toInt()
-        WeatherCondition.HEAVY_RAIN -> 0xFF1E324F.toInt() to 0xFF3B557A.toInt()
-        WeatherCondition.SNOW -> 0xFF4B6D91.toInt() to 0xFF83A7CA.toInt()
-        WeatherCondition.THUNDERSTORM -> 0xFF1F233D.toInt() to 0xFF3E3B66.toInt()
+    fun dynamicWeatherGradientArgb(
+        condition: WeatherCondition,
+        hourOfDay: Int = LocalTime.now().hour,
+    ): Pair<Int, Int> {
+        val isDawn = hourOfDay in 5..7
+        val isSunset = hourOfDay in 18..20
+        return when (condition) {
+            WeatherCondition.CLEAR_DAY -> when {
+                isDawn -> 0xFF3B4E8CL.toInt() to 0xFFF29E6BL.toInt()
+                isSunset -> 0xFF4A256DL.toInt() to 0xFFEB7D4FL.toInt()
+                else -> 0xFF1A6BE6.toInt() to 0xFF53A8FB.toInt()
+            }
+            WeatherCondition.CLEAR_NIGHT -> 0xFF0A142E.toInt() to 0xFF1C2F5A.toInt()
+            WeatherCondition.PARTLY_CLOUDY_DAY -> when {
+                isDawn -> 0xFF3D5683L.toInt() to 0xFFC59B8DL.toInt()
+                isSunset -> 0xFF4E3B6BL.toInt() to 0xFFD9876AL.toInt()
+                else -> 0xFF2B67AA.toInt() to 0xFF6BA2D9.toInt()
+            }
+            WeatherCondition.PARTLY_CLOUDY_NIGHT -> 0xFF162442.toInt() to 0xFF2F456E.toInt()
+            WeatherCondition.CLOUDY, WeatherCondition.FOG -> 0xFF475569.toInt() to 0xFF6B7C93.toInt()
+            WeatherCondition.OVERCAST -> 0xFF2E3B4E.toInt() to 0xFF506278.toInt()
+            WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.SLEET ->
+                0xFF243B5C.toInt() to 0xFF45668C.toInt()
+            WeatherCondition.HEAVY_RAIN -> 0xFF192B45.toInt() to 0xFF334D70.toInt()
+            WeatherCondition.SNOW -> 0xFF47698C.toInt() to 0xFF83A7CA.toInt()
+            WeatherCondition.THUNDERSTORM -> 0xFF1B1C38.toInt() to 0xFF3A3566.toInt()
+        }
+    }
+
+    fun resolvePresetGradient(
+        preset: BackgroundPreset,
+        condition: WeatherCondition,
+        customBgColorArgb: Long,
+        hourOfDay: Int = LocalTime.now().hour,
+    ): Pair<Int, Int> = when (preset) {
+        BackgroundPreset.DYNAMIC_WEATHER -> dynamicWeatherGradientArgb(condition, hourOfDay)
+        BackgroundPreset.CUSTOM_COLOR -> {
+            val solid = Color(customBgColorArgb).toArgb()
+            solid to solid
+        }
+        BackgroundPreset.CUSTOM_IMAGE -> {
+            val fallback = Color(0xFF1C1C1EL).toArgb()
+            fallback to fallback
+        }
+        else -> preset.topColorArgb.toInt() to preset.bottomColorArgb.toInt()
     }
 
     fun resolveColors(
         config: WidgetConfig,
         condition: WeatherCondition,
+        hourOfDay: Int = LocalTime.now().hour,
     ): ResolvedWidgetColors {
         val alphaFactor = (config.bgOpacityPercent.coerceIn(0, 100) / 100f)
-        val (gradTop, gradBottom) = dynamicWeatherGradientArgb(condition)
+        val preset = config.effectiveBackgroundPreset()
+        val (gradTop, gradBottom) = resolvePresetGradient(
+            preset = preset,
+            condition = condition,
+            customBgColorArgb = config.customBgColorArgb,
+            hourOfDay = hourOfDay,
+        )
 
-        val baseBgColor = when (config.backgroundMode) {
-            WidgetBackgroundMode.DARK -> Color(0xFF1C1C1E)
-            WidgetBackgroundMode.LIGHT -> Color(0xFFF5F5F7)
-            WidgetBackgroundMode.DYNAMIC_WEATHER -> Color(gradTop)
-            WidgetBackgroundMode.CUSTOM_COLOR -> Color(config.customBgColorArgb)
-            WidgetBackgroundMode.IMAGE -> Color(0xFF1C1C1E)
-        }
-
+        val baseBgColor = Color(gradTop)
         val cardBgWithAlpha = baseBgColor.copy(alpha = alphaFactor)
+
+        val isLightPreset = preset.isLight ||
+            (preset == BackgroundPreset.CUSTOM_COLOR && baseBgColor.luminance() > 0.55f)
 
         val primaryText = when (config.textColorMode) {
             WidgetTextColorMode.WHITE -> Color.White
             WidgetTextColorMode.BLACK -> Color(0xFF141416)
             WidgetTextColorMode.CUSTOM -> Color(config.customTextColorArgb)
             WidgetTextColorMode.AUTO -> {
-                when (config.backgroundMode) {
-                    WidgetBackgroundMode.LIGHT ->
-                        if (config.bgOpacityPercent >= 40) Color(0xFF141416) else Color.White
-                    WidgetBackgroundMode.CUSTOM_COLOR ->
-                        if (config.bgOpacityPercent >= 45 && baseBgColor.luminance() > 0.55f) {
-                            Color(0xFF141416)
-                        } else {
-                            Color.White
-                        }
-                    WidgetBackgroundMode.DARK,
-                    WidgetBackgroundMode.DYNAMIC_WEATHER,
-                    WidgetBackgroundMode.IMAGE -> Color.White
+                if (isLightPreset && config.bgOpacityPercent >= 42) {
+                    Color(0xFF141416)
+                } else {
+                    Color.White
                 }
             }
         }
@@ -96,14 +128,34 @@ object WidgetAppearanceResolver {
             cardBaseColor = cardBgWithAlpha,
             gradientTopArgb = gradTop,
             gradientBottomArgb = gradBottom,
+            isGradientBackground = preset != BackgroundPreset.CUSTOM_COLOR &&
+                preset != BackgroundPreset.CUSTOM_IMAGE &&
+                gradTop != gradBottom,
         )
+    }
+
+    fun resolveAppBackgroundColors(
+        settings: AppAppearanceSettings,
+        condition: WeatherCondition,
+        hourOfDay: Int = LocalTime.now().hour,
+    ): ResolvedWidgetColors {
+        val pseudoConfig = WidgetConfig(
+            appWidgetId = 0,
+            backgroundMode = settings.backgroundPreset.mode,
+            backgroundPreset = settings.backgroundPreset,
+            customBgColorArgb = settings.customBgColorArgb,
+            bgOpacityPercent = settings.bgOpacityPercent,
+            textColorMode = WidgetTextColorMode.AUTO,
+            customImagePath = settings.customImagePath,
+        )
+        return resolveColors(pseudoConfig, condition, hourOfDay)
     }
 }
 
 object WidgetBackgroundRenderer {
 
     /**
-     * Renders widget background (solid color, dynamic weather gradient, or user gallery photo)
+     * Renders widget background (solid color, preset gradient, dynamic weather gradient, or user gallery photo)
      * into a rounded-rect ARGB_8888 Bitmap with exact opacity (0..255) so HyperOS 4 launcher
      * cannot strip background color, alpha, or corner radius.
      */
@@ -119,83 +171,70 @@ object WidgetBackgroundRenderer {
 
         val safeW = widthPx.coerceIn(64, 512)
         val safeH = heightPx.coerceIn(64, 512)
-        // Map 0..28dp nicely onto the 320px canvas (assuming ~320dp widget width -> 1px ≈ 1dp)
         val radiusPx = (config.cornerRadiusDp.coerceIn(0, 28) * (safeW / 320f))
         val rect = RectF(0f, 0f, safeW.toFloat(), safeH.toFloat())
 
         val out = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val preset = config.effectiveBackgroundPreset()
 
-        when (config.backgroundMode) {
-            WidgetBackgroundMode.DARK -> {
+        if (preset == BackgroundPreset.CUSTOM_IMAGE || config.backgroundMode == WidgetBackgroundMode.IMAGE) {
+            val path = config.customImagePath
+            val source = path?.let { File(it) }
+                ?.takeIf { it.exists() }
+                ?.let { file ->
+                    WidgetBitmapUtils.decodeDownsampledWidgetBitmap(
+                        context = context,
+                        sourceFile = file,
+                        distinctImageCount = 1,
+                        maxWidthDp = safeW,
+                        maxHeightDp = safeH,
+                        config = Bitmap.Config.ARGB_8888,
+                    )
+                }
+
+            if (source != null) {
+                val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                val matrix = Matrix()
+                val scale = max(
+                    safeW.toFloat() / source.width.toFloat(),
+                    safeH.toFloat() / source.height.toFloat(),
+                )
+                val dx = (safeW - source.width * scale) / 2f
+                val dy = (safeH - source.height * scale) / 2f
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(dx, dy)
+                shader.setLocalMatrix(matrix)
+
+                paint.shader = shader
+                paint.alpha = alphaInt
+                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+                source.recycle()
+            } else {
                 paint.color = Color(0xFF1C1C1E).toArgb()
                 paint.alpha = alphaInt
                 canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
             }
-
-            WidgetBackgroundMode.LIGHT -> {
-                paint.color = Color(0xFFF5F5F7).toArgb()
-                paint.alpha = alphaInt
-                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-            }
-
-            WidgetBackgroundMode.CUSTOM_COLOR -> {
-                paint.color = Color(config.customBgColorArgb).toArgb()
-                paint.alpha = alphaInt
-                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-            }
-
-            WidgetBackgroundMode.DYNAMIC_WEATHER -> {
-                val (topColor, bottomColor) = WidgetAppearanceResolver.dynamicWeatherGradientArgb(condition)
-                paint.shader = LinearGradient(
-                    0f, 0f, safeW.toFloat(), safeH.toFloat(),
-                    topColor, bottomColor,
-                    Shader.TileMode.CLAMP,
-                )
-                paint.alpha = alphaInt
-                canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-            }
-
-            WidgetBackgroundMode.IMAGE -> {
-                val path = config.customImagePath
-                val source = path?.let { File(it) }
-                    ?.takeIf { it.exists() }
-                    ?.let { file ->
-                        WidgetBitmapUtils.decodeDownsampledWidgetBitmap(
-                            context = context,
-                            sourceFile = file,
-                            distinctImageCount = 1,
-                            maxWidthDp = safeW,
-                            maxHeightDp = safeH,
-                            config = Bitmap.Config.ARGB_8888,
-                        )
-                    }
-
-                if (source != null) {
-                    val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                    val matrix = Matrix()
-                    val scale = max(
-                        safeW.toFloat() / source.width.toFloat(),
-                        safeH.toFloat() / source.height.toFloat(),
-                    )
-                    val dx = (safeW - source.width * scale) / 2f
-                    val dy = (safeH - source.height * scale) / 2f
-                    matrix.setScale(scale, scale)
-                    matrix.postTranslate(dx, dy)
-                    shader.setLocalMatrix(matrix)
-
-                    paint.shader = shader
-                    paint.alpha = alphaInt
-                    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-                    source.recycle()
-                } else {
-                    paint.color = Color(0xFF1C1C1E).toArgb()
-                    paint.alpha = alphaInt
-                    canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
-                }
-            }
+            return out
         }
+
+        val (topColor, bottomColor) = WidgetAppearanceResolver.resolvePresetGradient(
+            preset = preset,
+            condition = condition,
+            customBgColorArgb = config.customBgColorArgb,
+        )
+        if (topColor != bottomColor) {
+            paint.shader = LinearGradient(
+                0f, 0f, safeW.toFloat(), safeH.toFloat(),
+                topColor, bottomColor,
+                Shader.TileMode.CLAMP,
+            )
+        } else {
+            paint.color = topColor
+        }
+        paint.alpha = alphaInt
+        canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
 
         return out
     }

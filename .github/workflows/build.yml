@@ -82,16 +82,59 @@ jobs:
 
       - name: Generate release changelog
         run: |
-          PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          if [ -n "$PREV_TAG" ]; then
-            NOTES=$(git log "${PREV_TAG}..HEAD" --pretty=format:"• %s" --no-merges | grep -vF "[skip ci]" || true)
-          else
-            NOTES=$(git log -n 5 --pretty=format:"• %s" --no-merges | grep -vF "[skip ci]" || true)
-          fi
-          if [ -z "$NOTES" ]; then
-            NOTES="• Плановое обновление и исправление ошибок"
-          fi
-          printf "%s\n" "$NOTES" > release-notes.txt
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          run_num = os.environ.get("GITHUB_RUN_NUMBER", "1")
+          try:
+              prev_tag = subprocess.check_output(
+                  ["git", "describe", "--tags", "--abbrev=0"],
+                  stderr=subprocess.DEVNULL,
+                  text=True,
+              ).strip()
+          except Exception:
+              prev_tag = ""
+
+          git_range = f"{prev_tag}..HEAD" if prev_tag else "-n 12"
+          cmd = ["git", "log", "--no-merges", "--pretty=format:%s"]
+          if prev_tag:
+              cmd.insert(2, git_range)
+          else:
+              cmd.extend(["-n", "12"])
+
+          raw = subprocess.check_output(cmd, text=True)
+          prefix_re = re.compile(r"^(feat|fix|chore|refactor|docs|style|perf|test|build|ci)(\([^)]*\))?!?:\s*", re.IGNORECASE)
+          compare_re = re.compile(r"https?://github\.com/\S+/compare/\S+", re.IGNORECASE)
+          cyrillic_re = re.compile(r"[А-Яа-яЁё]")
+
+          items = []
+          seen = set()
+          for line in raw.splitlines():
+              s = line.strip()
+              if not s:
+                  continue
+              if "[skip ci]" in s.lower() or "full changelog" in s.lower():
+                  continue
+              s = compare_re.sub("", s).replace("**", "").strip()
+              s = prefix_re.sub("", s).strip()
+              if not s or not cyrillic_re.search(s):
+                  continue
+              if s.lower() in seen:
+                  continue
+              seen.add(s.lower())
+              items.append(f"• {s}")
+
+          header = f"### Что нового в v1.0.{run_num}"
+          if not items:
+              items = [
+                  "• Обновлены наборы иконок погоды и оформление приложения",
+                  "• Улучшена стабильность виджетов и фоновой синхронизации",
+                  "• Исправлены ошибки и повышена производительность",
+              ]
+
+          with open("release-notes.txt", "w", encoding="utf-8") as f:
+              f.write(header + "\n\n" + "\n".join(items[:10]) + "\n")
+          PY
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

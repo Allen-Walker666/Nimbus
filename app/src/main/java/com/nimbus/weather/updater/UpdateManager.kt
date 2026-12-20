@@ -306,26 +306,45 @@ class UpdateManager(
         private const val BYTES_IN_MB = 1024f * 1024f
 
         private val COMPARE_URL_REGEX = Regex("""https?://github\.com/\S+/compare/\S+""", RegexOption.IGNORE_CASE)
+        private val COMMIT_PREFIX_REGEX = Regex("""^(feat|fix|chore|refactor|docs|style|perf|test|build|ci)(\([^)]*\))?!?:\s*""", RegexOption.IGNORE_CASE)
+        private val MARKDOWN_HEADING_REGEX = Regex("""^#{1,6}\s*""")
+        private val LEADING_BULLET_REGEX = Regex("""^[•*\-]\s*""")
 
-        fun cleanReleaseBody(rawBody: String): String {
-            if (rawBody.isBlank()) return ""
+        fun parseChangelogBullets(rawBody: String): List<String> {
+            if (rawBody.isBlank()) return emptyList()
             return rawBody.lineSequence()
                 .mapNotNull { line ->
                     val trimmed = line.trim()
                     if (trimmed.isEmpty()) return@mapNotNull null
                     if (trimmed.contains("Full Changelog", ignoreCase = true) ||
+                        trimmed.contains("compare/", ignoreCase = true) ||
+                        trimmed.contains("[skip ci]", ignoreCase = true) ||
                         COMPARE_URL_REGEX.containsMatchIn(trimmed)
                     ) {
                         return@mapNotNull null
                     }
-                    val cleaned = COMPARE_URL_REGEX.replace(trimmed, "")
+                    // Drop markdown headings like "### Что нового..." so dialog stays a clean bullet list
+                    if (MARKDOWN_HEADING_REGEX.containsMatchIn(trimmed)) {
+                        return@mapNotNull null
+                    }
+                    var cleaned = COMPARE_URL_REGEX.replace(trimmed, "")
                         .replace("**", "")
                         .replace("###", "")
+                        .replace("##", "")
                         .trim()
+                    cleaned = LEADING_BULLET_REGEX.replace(cleaned, "").trim()
+                    cleaned = COMMIT_PREFIX_REGEX.replace(cleaned, "").trim()
+                    cleaned = cleaned.replaceFirstChar { ch ->
+                        if (ch.isLowerCase()) ch.titlecase(java.util.Locale.forLanguageTag("ru-RU")) else ch.toString()
+                    }
                     cleaned.takeIf { it.isNotBlank() }
                 }
-                .joinToString("\n")
-                .trim()
+                .distinct()
+                .toList()
+        }
+
+        fun cleanReleaseBody(rawBody: String): String {
+            return parseChangelogBullets(rawBody).joinToString("\n") { "• $it" }
         }
 
         fun normalizeVersion(raw: String): String {

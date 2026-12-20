@@ -169,6 +169,18 @@ enum class WidgetSizeType {
 }
 
 @Serializable
+enum class WeatherIconPack(
+    val labelRu: String,
+    val subtitleRu: String,
+) {
+    VOLUMETRIC("Объёмные", "Цветные градиенты"),
+    ANIMATED("Анимированные", "Плавное движение"),
+    LINE("Минималистичные", "Тонкие контуры"),
+    BOLD("Контрастные", "Яркие плотные формы"),
+    CLASSIC("Классические", "Тёплая мягкая палитра"),
+}
+
+@Serializable
 enum class WidgetBackgroundMode(val labelRu: String) {
     DARK("Тёмный"),
     LIGHT("Светлый"),
@@ -176,6 +188,59 @@ enum class WidgetBackgroundMode(val labelRu: String) {
     CUSTOM_COLOR("Свой цвет"),
     IMAGE("Картинка"),
 }
+
+@Serializable
+enum class BackgroundPreset(
+    val labelRu: String,
+    val categoryRu: String,
+    val mode: WidgetBackgroundMode,
+    val topColorArgb: Long,
+    val bottomColorArgb: Long,
+    val isLight: Boolean = false,
+) {
+    // Dynamic
+    DYNAMIC_WEATHER("По погоде", "Авто", WidgetBackgroundMode.DYNAMIC_WEATHER, 0xFF1A6BE6L, 0xFF53A8FBL),
+
+    // Dark classics
+    GRAPHITE("Графит", "Тёмные", WidgetBackgroundMode.DARK, 0xFF1C1C1EL, 0xFF2C2C2EL),
+    DEEP_NIGHT("Глубокая ночь", "Тёмные", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF0A1128L, 0xFF1B2A4AL),
+    OLED_BLACK("OLED Чёрный", "Тёмные", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF000000L, 0xFF08080AL),
+    SLATE_BLUE("Сланцевый синий", "Тёмные", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF1E293BL, 0xFF334155L),
+
+    // Light & glass
+    MATTE_WHITE("Белый матовый", "Светлые", WidgetBackgroundMode.LIGHT, 0xFFF5F5F7L, 0xFFE5E7EBL, isLight = true),
+    LIGHT_FOG("Светлый туман", "Светлые", WidgetBackgroundMode.CUSTOM_COLOR, 0xFFE2E8F0L, 0xFFCBD5E1L, isLight = true),
+    ICE_GLASS("Ледяное стекло", "Светлые", WidgetBackgroundMode.CUSTOM_COLOR, 0xFFD9F0FFL, 0xFFB8E1FFL, isLight = true),
+    WARM_SAND("Тёплый песок", "Светлые", WidgetBackgroundMode.CUSTOM_COLOR, 0xFFF5E6D3L, 0xFFE8CEB0L, isLight = true),
+
+    // Gradients
+    AURORA("Северное сияние", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF0F2027L, 0xFF2C7A7BL),
+    SUNSET("Закат", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF4C1D95L, 0xFFEC4899L),
+    OCEAN("Океан", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF0C4A6EL, 0xFF0284C7L),
+    PINE_FOREST("Хвойный лес", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF064E3BL, 0xFF047857L),
+    PURPLE_NEON("Фиолетовый неон", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF2E1065L, 0xFF7C3AEDL),
+    CORAL_DAWN("Коралловый рассвет", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF9A3412L, 0xFFFB7185L),
+    ARCTIC("Арктика", "Градиенты", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF1E3A8AL, 0xFF38BDF8L),
+
+    // Custom
+    CUSTOM_COLOR("Свой цвет", "Своё", WidgetBackgroundMode.CUSTOM_COLOR, 0xFF1E3A5FL, 0xFF1E3A5FL),
+    CUSTOM_IMAGE("Своя картинка", "Своё", WidgetBackgroundMode.IMAGE, 0xFF1C1C1EL, 0xFF1C1C1EL);
+
+    val isGradient: Boolean
+        get() = topColorArgb != bottomColorArgb &&
+            this != CUSTOM_COLOR &&
+            this != CUSTOM_IMAGE
+}
+
+@Serializable
+data class AppAppearanceSettings(
+    val iconPack: WeatherIconPack = WeatherIconPack.VOLUMETRIC,
+    val backgroundPreset: BackgroundPreset = BackgroundPreset.DYNAMIC_WEATHER,
+    val customBgColorArgb: Long = 0xFF1E3A5FL,
+    val bgOpacityPercent: Int = 92,
+    val customImagePath: String? = null,
+    val enableAppWeatherAnimation: Boolean = true,
+)
 
 @Serializable
 enum class WidgetTextColorMode(val labelRu: String) {
@@ -207,6 +272,7 @@ data class WidgetConfig(
     val weeklyCount: Int = 5, // 5 or 7
     // Appearance
     val backgroundMode: WidgetBackgroundMode = WidgetBackgroundMode.DARK,
+    val backgroundPreset: BackgroundPreset? = null,
     val customBgColorArgb: Long = 0xFF1E3A5FL,
     val bgOpacityPercent: Int = 88, // 0..100
     val cornerRadiusDp: Int = 20, // 0..28
@@ -214,7 +280,17 @@ data class WidgetConfig(
     val customTextColorArgb: Long = 0xFFFFFFFFL,
     val fontScalePercent: Int = 115, // 90, 100, 115, 130
     val customImagePath: String? = null,
-)
+    val iconPack: WeatherIconPack = WeatherIconPack.VOLUMETRIC,
+    val enableWidgetAnimation: Boolean = false,
+) {
+    fun effectiveBackgroundPreset(): BackgroundPreset = backgroundPreset ?: when (backgroundMode) {
+        WidgetBackgroundMode.DARK -> BackgroundPreset.GRAPHITE
+        WidgetBackgroundMode.LIGHT -> BackgroundPreset.MATTE_WHITE
+        WidgetBackgroundMode.DYNAMIC_WEATHER -> BackgroundPreset.DYNAMIC_WEATHER
+        WidgetBackgroundMode.CUSTOM_COLOR -> BackgroundPreset.CUSTOM_COLOR
+        WidgetBackgroundMode.IMAGE -> BackgroundPreset.CUSTOM_IMAGE
+    }
+}
 
 @Serializable
 data class WidgetUpdateLogEntry(
@@ -234,6 +310,7 @@ data class WeatherAlertSettings(
     val tempThresholdC: Int = 5, // 3, 5, 7
     val precipitationEnabled: Boolean = true,
     val quietHoursEnabled: Boolean = true, // 23:00 - 07:00
+    val highPriorityAlert: Boolean = false, // IMPORTANCE_HIGH sound + vibration + heads-up
 )
 
 @Serializable

@@ -18,6 +18,8 @@ import com.example.model.WeatherAlertState
 import com.example.model.WeatherCondition
 import com.example.model.WeatherForecast
 import com.example.model.WeatherFormatter
+import com.example.model.WeatherIconPack
+import com.example.ui.icons.WeatherIconManager
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
@@ -26,7 +28,9 @@ import kotlin.math.roundToInt
 
 /**
  * Local weather change alert manager evaluating fresh forecasts against the previous DataStore snapshot.
- * Runs after background syncs with zero extra network calls, 3-hour per-type cooldown, and optional quiet hours.
+ * Supports large colored icons from the active WeatherIconPack, event-specific accent colors,
+ * optional IMPORTANCE_HIGH heads-up + sound + short double-vibration channel, 3-hour cooldown,
+ * and optional quiet hours.
  */
 class WeatherAlertManager(
     private val context: Context,
@@ -34,15 +38,30 @@ class WeatherAlertManager(
 ) {
     fun ensureNotificationChannel() {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Уведомления о резком изменении температуры и приближающихся осадках"
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            val defaultChannel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = "Уведомления о резком изменении температуры и приближающихся осадках"
+            }
+            manager.createNotificationChannel(defaultChannel)
         }
-        manager.createNotificationChannel(channel)
+        if (manager.getNotificationChannel(CHANNEL_ID_HIGH) == null) {
+            val highChannel = NotificationChannel(
+                CHANNEL_ID_HIGH,
+                CHANNEL_NAME_HIGH,
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = "Яркие уведомления со звуком, вибрацией и всплывающим окном"
+                enableVibration(true)
+                vibrationPattern = VIBRATION_PATTERN
+                enableLights(true)
+                lightColor = COLOR_RAIN
+            }
+            manager.createNotificationChannel(highChannel)
+        }
     }
 
     fun hasNotificationPermission(): Boolean {
@@ -59,6 +78,7 @@ class WeatherAlertManager(
     suspend fun evaluateAndNotify(forecast: WeatherForecast) {
         ensureNotificationChannel()
         val settings = dataStore.getWeatherAlertSettings()
+        val appAppearance = dataStore.getAppAppearance()
         val prev = dataStore.getWeatherAlertState()
         val nowMillis = System.currentTimeMillis()
 
@@ -92,7 +112,12 @@ class WeatherAlertManager(
             val sent = postNotification(
                 notificationId = candidate.notificationId,
                 title = candidate.title,
-                body = candidate.body,
+                summaryText = candidate.summaryText,
+                expandedText = candidate.expandedText,
+                condition = candidate.condition,
+                accentColor = candidate.accentColor,
+                iconPack = appAppearance.iconPack,
+                highPriority = settings.highPriorityAlert,
             )
             if (sent) {
                 dataStore.saveWeatherAlertState(
@@ -108,13 +133,20 @@ class WeatherAlertManager(
         dataStore.saveWeatherAlertState(updatedBaseline)
     }
 
-    fun sendTestNotification(): Boolean {
+    suspend fun sendTestNotification(): Boolean {
         ensureNotificationChannel()
         if (!hasNotificationPermission()) return false
+        val settings = dataStore.getWeatherAlertSettings()
+        val appearance = dataStore.getAppAppearance()
         return postNotification(
             notificationId = NOTIFICATION_ID_TEST,
             title = "Nimbus — тест уведомлений",
-            body = "Уведомления о резкой смене погоды и осадках работают корректно.",
+            summaryText = "Ожидается дождь через ~1 ч (75%)",
+            expandedText = "Сейчас +14° → ожидается +9°.\nЧерез ~1 час прогнозируется дождь с вероятностью 75%.\nРежим канала: ${if (settings.highPriorityAlert) "яркий (звук + вибрация + всплывающее окно)" else "обычный"}.",
+            condition = WeatherCondition.RAIN,
+            accentColor = COLOR_RAIN,
+            iconPack = appearance.iconPack,
+            highPriority = settings.highPriorityAlert,
         )
     }
 
@@ -142,21 +174,31 @@ class WeatherAlertManager(
             if (hit != null) {
                 val hoursAhead = max(1, ((hit.epochMillis - nowMillis) / 3_600_000.0).roundToInt())
                 val precipLabel = precipNameRu(hit.condition)
-                val body = if (hoursAhead <= 1) {
-                    "Через ~1 час ожидается $precipLabel (${hit.precipitationProbability}%)"
-                } else {
-                    "Через ~$hoursAhead ч ожидается $precipLabel (${hit.precipitationProbability}%)"
+                val accent = when (hit.condition) {
+                    WeatherCondition.THUNDERSTORM -> COLOR_THUNDER
+                    WeatherCondition.SNOW, WeatherCondition.SLEET -> COLOR_SNOW
+                    else -> COLOR_RAIN
+                }
+                val whenText = if (hoursAhead <= 1) "через ~1 час" else "через ~$hoursAhead ч"
+                val summary = "${precipLabel.replaceFirstChar { it.uppercase() }} $whenText (${hit.precipitationProbability}%)"
+                val expanded = buildString {
+                    append("Сейчас ${WeatherFormatter.formatSignedTemp(cur.temperatureC)} → к ${hit.hourLabel} ожидается ${WeatherFormatter.formatSignedTemp(hit.temperatureC)}.\n")
+                    append("Прогнозируется $precipLabel $whenText.\n")
+                    append("Вероятность осадков: ${hit.precipitationProbability}%.")
                 }
                 return AlertCandidate(
                     type = TYPE_PRECIPITATION,
                     notificationId = NOTIFICATION_ID_PRECIP,
-                    title = "$city: скоро осадки",
-                    body = body,
+                    title = "$city: скоро $precipLabel",
+                    summaryText = summary,
+                    expandedText = expanded,
+                    condition = hit.condition,
+                    accentColor = accent,
                 )
             }
         }
 
-        // 2. Sharp temperature drop or rise (vs last observation, next 6h, or tomorrow's daytime temp)
+        // 2. Sharp temperature drop or rise (next 6h, vs last observation, or tomorrow's daytime temp)
         if (tempChangeEnabled) {
             val currentTemp = cur.temperatureC
 
@@ -169,19 +211,27 @@ class WeatherAlertManager(
                 val rise6h = maxNext?.let { it.temperatureC - currentTemp } ?: 0
 
                 if (drop6h >= thresholdC && drop6h >= rise6h && minNext != null) {
+                    val hoursAhead = max(1, ((minNext.epochMillis - nowMillis) / 3_600_000.0).roundToInt())
                     return AlertCandidate(
                         type = TYPE_TEMP_DROP,
                         notificationId = NOTIFICATION_ID_TEMP,
                         title = "$city: резкое похолодание",
-                        body = "С ${WeatherFormatter.formatSignedTemp(currentTemp)} до ${WeatherFormatter.formatSignedTemp(minNext.temperatureC)} за ближайшие часы",
+                        summaryText = "${WeatherFormatter.formatSignedTemp(currentTemp)} → ${WeatherFormatter.formatSignedTemp(minNext.temperatureC)} за $hoursAhead ч",
+                        expandedText = "Сейчас ${WeatherFormatter.formatSignedTemp(currentTemp)} → ожидается ${WeatherFormatter.formatSignedTemp(minNext.temperatureC)} (через ~$hoursAhead ч, в ${minNext.hourLabel}).\nВероятность осадков: ${minNext.precipitationProbability}%.",
+                        condition = minNext.condition,
+                        accentColor = COLOR_COOLING,
                     )
                 }
                 if (rise6h >= thresholdC && maxNext != null) {
+                    val hoursAhead = max(1, ((maxNext.epochMillis - nowMillis) / 3_600_000.0).roundToInt())
                     return AlertCandidate(
                         type = TYPE_TEMP_RISE,
                         notificationId = NOTIFICATION_ID_TEMP,
-                        title = "$city: ожидается потепление",
-                        body = "С ${WeatherFormatter.formatSignedTemp(currentTemp)} до ${WeatherFormatter.formatSignedTemp(maxNext.temperatureC)} за ближайшие часы",
+                        title = "$city: резкое потепление",
+                        summaryText = "${WeatherFormatter.formatSignedTemp(currentTemp)} → ${WeatherFormatter.formatSignedTemp(maxNext.temperatureC)} за $hoursAhead ч",
+                        expandedText = "Сейчас ${WeatherFormatter.formatSignedTemp(currentTemp)} → ожидается ${WeatherFormatter.formatSignedTemp(maxNext.temperatureC)} (через ~$hoursAhead ч, в ${maxNext.hourLabel}).\nВероятность осадков: ${maxNext.precipitationProbability}%.",
+                        condition = maxNext.condition,
+                        accentColor = COLOR_WARMING,
                     )
                 }
             }
@@ -196,14 +246,20 @@ class WeatherAlertManager(
                         type = TYPE_TEMP_DROP,
                         notificationId = NOTIFICATION_ID_TEMP,
                         title = "$city: похолодало",
-                        body = "Температура опустилась с ${WeatherFormatter.formatSignedTemp(prevTemp)} до ${WeatherFormatter.formatSignedTemp(currentTemp)}",
+                        summaryText = "${WeatherFormatter.formatSignedTemp(prevTemp)} → ${WeatherFormatter.formatSignedTemp(currentTemp)}",
+                        expandedText = "С предыдущего замера температура опустилась с ${WeatherFormatter.formatSignedTemp(prevTemp)} до ${WeatherFormatter.formatSignedTemp(currentTemp)}.\nОщущается как ${WeatherFormatter.formatSignedTemp(cur.feelsLikeC)}.",
+                        condition = cur.condition,
+                        accentColor = COLOR_COOLING,
                     )
                 } else {
                     AlertCandidate(
                         type = TYPE_TEMP_RISE,
                         notificationId = NOTIFICATION_ID_TEMP,
                         title = "$city: потеплело",
-                        body = "Температура поднялась с ${WeatherFormatter.formatSignedTemp(prevTemp)} до ${WeatherFormatter.formatSignedTemp(currentTemp)}",
+                        summaryText = "${WeatherFormatter.formatSignedTemp(prevTemp)} → ${WeatherFormatter.formatSignedTemp(currentTemp)}",
+                        expandedText = "С предыдущего замера температура поднялась с ${WeatherFormatter.formatSignedTemp(prevTemp)} до ${WeatherFormatter.formatSignedTemp(currentTemp)}.\nОщущается как ${WeatherFormatter.formatSignedTemp(cur.feelsLikeC)}.",
+                        condition = cur.condition,
+                        accentColor = COLOR_WARMING,
                     )
                 }
             }
@@ -218,14 +274,20 @@ class WeatherAlertManager(
                             type = TYPE_TEMP_DROP,
                             notificationId = NOTIFICATION_ID_TEMP,
                             title = "$city: завтра похолодание",
-                            body = "Днём ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)} вместо сегодняшних ${WeatherFormatter.formatSignedTemp(cur.dayTempC)}",
+                            summaryText = "Сегодня ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} → завтра ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)}",
+                            expandedText = "Днём сегодня ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} → завтра ожидается ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)} (ночью ${WeatherFormatter.formatSignedTemp(tomorrow.tempNightC)}).\nВероятность осадков завтра: ${tomorrow.precipitationProbability}%.",
+                            condition = tomorrow.condition,
+                            accentColor = COLOR_COOLING,
                         )
                     } else {
                         AlertCandidate(
                             type = TYPE_TEMP_RISE,
                             notificationId = NOTIFICATION_ID_TEMP,
                             title = "$city: завтра потепление",
-                            body = "Днём до ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)} вместо сегодняшних ${WeatherFormatter.formatSignedTemp(cur.dayTempC)}",
+                            summaryText = "Сегодня ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} → завтра ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)}",
+                            expandedText = "Днём сегодня ${WeatherFormatter.formatSignedTemp(cur.dayTempC)} → завтра ожидается ${WeatherFormatter.formatSignedTemp(tomorrow.tempDayC)} (ночью ${WeatherFormatter.formatSignedTemp(tomorrow.tempNightC)}).\nВероятность осадков завтра: ${tomorrow.precipitationProbability}%.",
+                            condition = tomorrow.condition,
+                            accentColor = COLOR_WARMING,
                         )
                     }
                 }
@@ -258,7 +320,12 @@ class WeatherAlertManager(
     private fun postNotification(
         notificationId: Int,
         title: String,
-        body: String,
+        summaryText: String,
+        expandedText: String,
+        condition: WeatherCondition,
+        accentColor: Int,
+        iconPack: WeatherIconPack,
+        highPriority: Boolean,
     ): Boolean {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -270,18 +337,36 @@ class WeatherAlertManager(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val channelId = if (highPriority) CHANNEL_ID_HIGH else CHANNEL_ID
+        val largeIcon = WeatherIconManager.renderIconBitmap(
+            context = context,
+            condition = condition,
+            pack = iconPack,
+            sizePx = 128,
+        )
+
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notif_weather)
+            .setColor(accentColor)
             .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentText(summaryText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
+            .setPriority(
+                if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+            )
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
+
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon)
+        }
+        if (highPriority) {
+            builder.setVibrate(VIBRATION_PATTERN)
+            builder.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_LIGHTS)
+        }
 
         return runCatching {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
             true
         }.getOrDefault(false)
     }
@@ -290,12 +375,17 @@ class WeatherAlertManager(
         val type: String,
         val notificationId: Int,
         val title: String,
-        val body: String,
+        val summaryText: String,
+        val expandedText: String,
+        val condition: WeatherCondition,
+        val accentColor: Int,
     )
 
     companion object {
         const val CHANNEL_ID = "weather_alerts"
+        const val CHANNEL_ID_HIGH = "weather_alerts_high"
         private const val CHANNEL_NAME = "Изменения погоды"
+        private const val CHANNEL_NAME_HIGH = "Важные изменения погоды (яркие)"
         private const val TYPE_TEMP_DROP = "TEMP_DROP"
         private const val TYPE_TEMP_RISE = "TEMP_RISE"
         private const val TYPE_PRECIPITATION = "PRECIPITATION"
@@ -305,5 +395,13 @@ class WeatherAlertManager(
         private const val NOTIFICATION_ID_TEMP = 7101
         private const val NOTIFICATION_ID_PRECIP = 7102
         private const val NOTIFICATION_ID_TEST = 7199
+        private val VIBRATION_PATTERN = longArrayOf(0L, 120L, 80L, 120L)
+
+        // Event-specific notification accent colors
+        const val COLOR_RAIN = 0xFF2196F3.toInt()
+        const val COLOR_SNOW = 0xFF4FC3F7.toInt()
+        const val COLOR_WARMING = 0xFFFF9800.toInt()
+        const val COLOR_COOLING = 0xFF00BFA5.toInt()
+        const val COLOR_THUNDER = 0xFF7C4DFF.toInt()
     }
 }
