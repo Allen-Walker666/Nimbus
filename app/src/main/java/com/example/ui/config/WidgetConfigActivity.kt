@@ -150,7 +150,7 @@ private fun WidgetConfigScreen(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var isPreviewExpanded by rememberSaveable { mutableStateOf(false) }
     val previewHeight by animateDpAsState(
-        targetValue = if (isPreviewExpanded) 270.dp else 175.dp,
+        targetValue = if (isPreviewExpanded) 296.dp else 196.dp,
         label = "preview_height",
     )
 
@@ -733,27 +733,6 @@ private fun AppearanceTab(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    ToggleSettingRow(
-                        title = "Анимация на виджете",
-                        checked = cfg.enableWidgetAnimation,
-                    ) { checked ->
-                        onUpdateConfig { it.copy(enableWidgetAnimation = checked) }
-                    }
-                    Text(
-                        text = "По умолчанию выключено для экономии батареи HyperOS 4. На некоторых лаунчерах система может ограничивать анимации в фоне.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
         item {
             IconPackSelectorSection(
                 selectedPack = cfg.iconPack,

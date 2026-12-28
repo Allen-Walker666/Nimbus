@@ -2,7 +2,13 @@ package com.example.model
 
 import androidx.annotation.DrawableRes
 import com.example.R
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlin.math.roundToInt
 
 @Serializable
@@ -168,16 +174,32 @@ enum class WidgetSizeType {
     SIZE_4X4,
 }
 
-@Serializable
+object WeatherIconPackSerializer : KSerializer<WeatherIconPack> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("WeatherIconPack", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: WeatherIconPack) {
+        encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): WeatherIconPack {
+        return when (decoder.decodeString().uppercase()) {
+            "METEOCONS_FILL", "VOLUMETRIC", "ANIMATED", "BOLD", "CLASSIC" -> WeatherIconPack.METEOCONS_FILL
+            "METEOCONS_LINE", "LINE" -> WeatherIconPack.METEOCONS_LINE
+            "BUILTIN_VECTOR" -> WeatherIconPack.BUILTIN_VECTOR
+            else -> WeatherIconPack.METEOCONS_FILL
+        }
+    }
+}
+
+@Serializable(with = WeatherIconPackSerializer::class)
 enum class WeatherIconPack(
     val labelRu: String,
     val subtitleRu: String,
 ) {
-    VOLUMETRIC("Объёмные", "Цветные градиенты"),
-    ANIMATED("Анимированные", "Плавное движение"),
-    LINE("Минималистичные", "Тонкие контуры"),
-    BOLD("Контрастные", "Яркие плотные формы"),
-    CLASSIC("Классические", "Тёплая мягкая палитра"),
+    METEOCONS_FILL("Объёмные цветные (Meteocons Fill)", "Готовые растровые иконки 128×128 (MIT)"),
+    METEOCONS_LINE("Контурные (Meteocons Line)", "Тонкие цветные контуры 128×128 (MIT)"),
+    BUILTIN_VECTOR("Встроенные векторные", "Локальные векторные иконки без загрузки"),
 }
 
 @Serializable
@@ -234,7 +256,7 @@ enum class BackgroundPreset(
 
 @Serializable
 data class AppAppearanceSettings(
-    val iconPack: WeatherIconPack = WeatherIconPack.VOLUMETRIC,
+    val iconPack: WeatherIconPack = WeatherIconPack.METEOCONS_FILL,
     val backgroundPreset: BackgroundPreset = BackgroundPreset.DYNAMIC_WEATHER,
     val customBgColorArgb: Long = 0xFF1E3A5FL,
     val bgOpacityPercent: Int = 92,
@@ -280,8 +302,7 @@ data class WidgetConfig(
     val customTextColorArgb: Long = 0xFFFFFFFFL,
     val fontScalePercent: Int = 115, // 90, 100, 115, 130
     val customImagePath: String? = null,
-    val iconPack: WeatherIconPack = WeatherIconPack.VOLUMETRIC,
-    val enableWidgetAnimation: Boolean = false,
+    val iconPack: WeatherIconPack = WeatherIconPack.METEOCONS_FILL,
 ) {
     fun effectiveBackgroundPreset(): BackgroundPreset = backgroundPreset ?: when (backgroundMode) {
         WidgetBackgroundMode.DARK -> BackgroundPreset.GRAPHITE

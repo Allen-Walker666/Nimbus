@@ -10,8 +10,8 @@ import com.example.model.WeatherCondition
 import com.example.model.WeatherIconPack
 
 /**
- * Resolves static and animated weather drawable resources across all WeatherIconPack styles,
- * and renders crisp 128x128 bitmaps for notification large icons.
+ * Resolves static Meteocons (128x128 PNG in drawable-nodpi) and built-in vector weather drawables
+ * across the 3 supported WeatherIconPack styles, and renders 128x128 bitmaps for notifications.
  */
 object WeatherIconManager {
 
@@ -20,74 +20,43 @@ object WeatherIconManager {
         condition: WeatherCondition,
         pack: WeatherIconPack,
     ): Int = when (pack) {
-        WeatherIconPack.VOLUMETRIC, WeatherIconPack.ANIMATED -> condition.iconRes
-        WeatherIconPack.LINE -> lineDrawableRes(condition)
-        WeatherIconPack.BOLD -> boldDrawableRes(condition)
-        WeatherIconPack.CLASSIC -> classicDrawableRes(condition)
+        WeatherIconPack.METEOCONS_FILL -> meteoconsFillRes(condition)
+        WeatherIconPack.METEOCONS_LINE -> meteoconsLineRes(condition)
+        WeatherIconPack.BUILTIN_VECTOR -> condition.iconRes
     }
 
     @DrawableRes
-    fun animatedDrawableRes(condition: WeatherCondition): Int = when (condition) {
-        WeatherCondition.CLEAR_DAY -> R.drawable.avd_w_clear_day
-        WeatherCondition.CLEAR_NIGHT -> R.drawable.avd_w_clear_night
-        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.avd_w_partly_cloudy_day
-        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.avd_w_partly_cloudy_night
-        WeatherCondition.CLOUDY -> R.drawable.avd_w_cloudy
-        WeatherCondition.OVERCAST -> R.drawable.avd_w_overcast
-        WeatherCondition.FOG -> R.drawable.avd_w_fog
-        WeatherCondition.DRIZZLE, WeatherCondition.RAIN -> R.drawable.avd_w_rain
-        WeatherCondition.HEAVY_RAIN -> R.drawable.avd_w_heavy_rain
-        WeatherCondition.SNOW -> R.drawable.avd_w_snow
-        WeatherCondition.SLEET -> R.drawable.avd_w_sleet
-        WeatherCondition.THUNDERSTORM -> R.drawable.avd_w_thunder
+    private fun meteoconsFillRes(condition: WeatherCondition): Int = when (condition) {
+        WeatherCondition.CLEAR_DAY -> R.drawable.ic_mc_fill_clear_day
+        WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_mc_fill_clear_night
+        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.ic_mc_fill_partly_cloudy_day
+        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.ic_mc_fill_partly_cloudy_night
+        WeatherCondition.CLOUDY -> R.drawable.ic_mc_fill_cloudy
+        WeatherCondition.OVERCAST -> R.drawable.ic_mc_fill_overcast
+        WeatherCondition.FOG -> R.drawable.ic_mc_fill_fog
+        WeatherCondition.DRIZZLE -> R.drawable.ic_mc_fill_drizzle
+        WeatherCondition.RAIN -> R.drawable.ic_mc_fill_rain
+        WeatherCondition.HEAVY_RAIN -> R.drawable.ic_mc_fill_heavy_rain
+        WeatherCondition.SNOW -> R.drawable.ic_mc_fill_snow
+        WeatherCondition.SLEET -> R.drawable.ic_mc_fill_sleet
+        WeatherCondition.THUNDERSTORM -> R.drawable.ic_mc_fill_thunder
     }
 
     @DrawableRes
-    private fun lineDrawableRes(condition: WeatherCondition): Int = when (condition) {
-        WeatherCondition.CLEAR_DAY -> R.drawable.ic_wl_clear_day
-        WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wl_clear_night
-        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.ic_wl_partly_cloudy_day
-        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.ic_wl_partly_cloudy_night
-        WeatherCondition.CLOUDY -> R.drawable.ic_wl_cloudy
-        WeatherCondition.OVERCAST -> R.drawable.ic_wl_overcast
-        WeatherCondition.FOG -> R.drawable.ic_wl_fog
-        WeatherCondition.DRIZZLE, WeatherCondition.RAIN -> R.drawable.ic_wl_rain
-        WeatherCondition.HEAVY_RAIN -> R.drawable.ic_wl_heavy_rain
-        WeatherCondition.SNOW -> R.drawable.ic_wl_snow
-        WeatherCondition.SLEET -> R.drawable.ic_wl_sleet
-        WeatherCondition.THUNDERSTORM -> R.drawable.ic_wl_thunder
-    }
-
-    @DrawableRes
-    private fun boldDrawableRes(condition: WeatherCondition): Int = when (condition) {
-        WeatherCondition.CLEAR_DAY -> R.drawable.ic_wb_clear_day
-        WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wb_clear_night
-        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.ic_wb_partly_cloudy_day
-        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.ic_wb_partly_cloudy_night
-        WeatherCondition.CLOUDY -> R.drawable.ic_wb_cloudy
-        WeatherCondition.OVERCAST -> R.drawable.ic_wb_overcast
-        WeatherCondition.FOG -> R.drawable.ic_wb_fog
-        WeatherCondition.DRIZZLE, WeatherCondition.RAIN -> R.drawable.ic_wb_rain
-        WeatherCondition.HEAVY_RAIN -> R.drawable.ic_wb_heavy_rain
-        WeatherCondition.SNOW -> R.drawable.ic_wb_snow
-        WeatherCondition.SLEET -> R.drawable.ic_wb_sleet
-        WeatherCondition.THUNDERSTORM -> R.drawable.ic_wb_thunder
-    }
-
-    @DrawableRes
-    private fun classicDrawableRes(condition: WeatherCondition): Int = when (condition) {
-        WeatherCondition.CLEAR_DAY -> R.drawable.ic_wc_clear_day
-        WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_wc_clear_night
-        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.ic_wc_partly_cloudy_day
-        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.ic_wc_partly_cloudy_night
-        WeatherCondition.CLOUDY -> R.drawable.ic_wc_cloudy
-        WeatherCondition.OVERCAST -> R.drawable.ic_wc_overcast
-        WeatherCondition.FOG -> R.drawable.ic_wc_fog
-        WeatherCondition.DRIZZLE, WeatherCondition.RAIN -> R.drawable.ic_wc_rain
-        WeatherCondition.HEAVY_RAIN -> R.drawable.ic_wc_heavy_rain
-        WeatherCondition.SNOW -> R.drawable.ic_wc_snow
-        WeatherCondition.SLEET -> R.drawable.ic_wc_sleet
-        WeatherCondition.THUNDERSTORM -> R.drawable.ic_wc_thunder
+    private fun meteoconsLineRes(condition: WeatherCondition): Int = when (condition) {
+        WeatherCondition.CLEAR_DAY -> R.drawable.ic_mc_line_clear_day
+        WeatherCondition.CLEAR_NIGHT -> R.drawable.ic_mc_line_clear_night
+        WeatherCondition.PARTLY_CLOUDY_DAY -> R.drawable.ic_mc_line_partly_cloudy_day
+        WeatherCondition.PARTLY_CLOUDY_NIGHT -> R.drawable.ic_mc_line_partly_cloudy_night
+        WeatherCondition.CLOUDY -> R.drawable.ic_mc_line_cloudy
+        WeatherCondition.OVERCAST -> R.drawable.ic_mc_line_overcast
+        WeatherCondition.FOG -> R.drawable.ic_mc_line_fog
+        WeatherCondition.DRIZZLE -> R.drawable.ic_mc_line_drizzle
+        WeatherCondition.RAIN -> R.drawable.ic_mc_line_rain
+        WeatherCondition.HEAVY_RAIN -> R.drawable.ic_mc_line_heavy_rain
+        WeatherCondition.SNOW -> R.drawable.ic_mc_line_snow
+        WeatherCondition.SLEET -> R.drawable.ic_mc_line_sleet
+        WeatherCondition.THUNDERSTORM -> R.drawable.ic_mc_line_thunder
     }
 
     fun renderIconBitmap(

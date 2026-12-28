@@ -34,6 +34,7 @@ data class ResolvedWidgetColors(
     val gradientTopArgb: Int,
     val gradientBottomArgb: Int,
     val isGradientBackground: Boolean = false,
+    val scrimOverlayAlpha: Float = 0f,
 )
 
 object WidgetAppearanceResolver {
@@ -46,24 +47,24 @@ object WidgetAppearanceResolver {
         val isSunset = hourOfDay in 18..20
         return when (condition) {
             WeatherCondition.CLEAR_DAY -> when {
-                isDawn -> 0xFF3B4E8CL.toInt() to 0xFFF29E6BL.toInt()
-                isSunset -> 0xFF4A256DL.toInt() to 0xFFEB7D4FL.toInt()
-                else -> 0xFF1A6BE6.toInt() to 0xFF53A8FB.toInt()
+                isDawn -> 0xFF283666L.toInt() to 0xFFB8633CL.toInt()
+                isSunset -> 0xFF341A52L.toInt() to 0xFFB04A2EL.toInt()
+                else -> 0xFF0E4499.toInt() to 0xFF2568B5.toInt()
             }
-            WeatherCondition.CLEAR_NIGHT -> 0xFF0A142E.toInt() to 0xFF1C2F5A.toInt()
+            WeatherCondition.CLEAR_NIGHT -> 0xFF080F24.toInt() to 0xFF152447.toInt()
             WeatherCondition.PARTLY_CLOUDY_DAY -> when {
-                isDawn -> 0xFF3D5683L.toInt() to 0xFFC59B8DL.toInt()
-                isSunset -> 0xFF4E3B6BL.toInt() to 0xFFD9876AL.toInt()
-                else -> 0xFF2B67AA.toInt() to 0xFF6BA2D9.toInt()
+                isDawn -> 0xFF2B3F66L.toInt() to 0xFF7D5A52L.toInt()
+                isSunset -> 0xFF382852L.toInt() to 0xFF8C4E3BL.toInt()
+                else -> 0xFF1B4778.toInt() to 0xFF3B6A9C.toInt()
             }
-            WeatherCondition.PARTLY_CLOUDY_NIGHT -> 0xFF162442.toInt() to 0xFF2F456E.toInt()
-            WeatherCondition.CLOUDY, WeatherCondition.FOG -> 0xFF475569.toInt() to 0xFF6B7C93.toInt()
-            WeatherCondition.OVERCAST -> 0xFF2E3B4E.toInt() to 0xFF506278.toInt()
+            WeatherCondition.PARTLY_CLOUDY_NIGHT -> 0xFF111D36.toInt() to 0xFF243759.toInt()
+            WeatherCondition.CLOUDY, WeatherCondition.FOG -> 0xFF2A3544.toInt() to 0xFF425163.toInt()
+            WeatherCondition.OVERCAST -> 0xFF1E2936.toInt() to 0xFF364556.toInt()
             WeatherCondition.DRIZZLE, WeatherCondition.RAIN, WeatherCondition.SLEET ->
-                0xFF243B5C.toInt() to 0xFF45668C.toInt()
-            WeatherCondition.HEAVY_RAIN -> 0xFF192B45.toInt() to 0xFF334D70.toInt()
-            WeatherCondition.SNOW -> 0xFF47698C.toInt() to 0xFF83A7CA.toInt()
-            WeatherCondition.THUNDERSTORM -> 0xFF1B1C38.toInt() to 0xFF3A3566.toInt()
+                0xFF182A45.toInt() to 0xFF2E4969.toInt()
+            WeatherCondition.HEAVY_RAIN -> 0xFF121F33.toInt() to 0xFF243854.toInt()
+            WeatherCondition.SNOW -> 0xFF28415C.toInt() to 0xFF4B6B8A.toInt()
+            WeatherCondition.THUNDERSTORM -> 0xFF14152E.toInt() to 0xFF2A264F.toInt()
         }
     }
 
@@ -121,6 +122,13 @@ object WidgetAppearanceResolver {
         val secondaryText = primaryText.copy(alpha = 0.78f)
         val dividerColor = primaryText.copy(alpha = 0.24f)
 
+        val isDynamic = preset == BackgroundPreset.DYNAMIC_WEATHER
+        val scrimAlpha = if (isDynamic && config.textColorMode != WidgetTextColorMode.BLACK) {
+            0.30f
+        } else {
+            0f
+        }
+
         return ResolvedWidgetColors(
             primaryText = primaryText,
             secondaryText = secondaryText,
@@ -131,6 +139,7 @@ object WidgetAppearanceResolver {
             isGradientBackground = preset != BackgroundPreset.CUSTOM_COLOR &&
                 preset != BackgroundPreset.CUSTOM_IMAGE &&
                 gradTop != gradBottom,
+            scrimOverlayAlpha = scrimAlpha,
         )
     }
 
@@ -235,6 +244,16 @@ object WidgetBackgroundRenderer {
         }
         paint.alpha = alphaInt
         canvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+
+        // Add subtle dark veil under white text for dynamic weather backgrounds so contrast stays sharp
+        if (preset == BackgroundPreset.DYNAMIC_WEATHER && config.textColorMode != WidgetTextColorMode.BLACK) {
+            val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = null
+                color = 0xFF0A1224.toInt()
+                alpha = (alphaInt * 0.30f).roundToInt().coerceIn(0, 95)
+            }
+            canvas.drawRoundRect(rect, radiusPx, radiusPx, scrimPaint)
+        }
 
         return out
     }

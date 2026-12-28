@@ -92,4 +92,38 @@ class ExampleUnitTest {
             bullets,
         )
     }
+
+    @Test
+    fun weatherIconPack_migratesLegacyValues() {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        assertEquals(
+            com.example.model.WeatherIconPack.METEOCONS_FILL,
+            json.decodeFromString(com.example.model.WeatherIconPack.serializer(), "\"VOLUMETRIC\""),
+        )
+        assertEquals(
+            com.example.model.WeatherIconPack.METEOCONS_FILL,
+            json.decodeFromString(com.example.model.WeatherIconPack.serializer(), "\"ANIMATED\""),
+        )
+        assertEquals(
+            com.example.model.WeatherIconPack.METEOCONS_LINE,
+            json.decodeFromString(com.example.model.WeatherIconPack.serializer(), "\"LINE\""),
+        )
+        assertEquals(
+            com.example.model.WeatherIconPack.BUILTIN_VECTOR,
+            json.decodeFromString(com.example.model.WeatherIconPack.serializer(), "\"BUILTIN_VECTOR\""),
+        )
+    }
+
+    @Test
+    fun dynamicWeather_appliesDarkContrastScrim() {
+        val dynamicConfig = WidgetConfig(
+            appWidgetId = 7,
+            backgroundMode = WidgetBackgroundMode.DYNAMIC_WEATHER,
+            bgOpacityPercent = 85,
+            textColorMode = WidgetTextColorMode.AUTO,
+        )
+        val resolved = WidgetAppearanceResolver.resolveColors(dynamicConfig, WeatherCondition.FOG, hourOfDay = 13)
+        assertEquals(Color.White, resolved.primaryText)
+        assertEquals(0.30f, resolved.scrimOverlayAlpha, 0.001f)
+    }
 }

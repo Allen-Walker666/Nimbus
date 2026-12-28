@@ -87,7 +87,7 @@ fun WidgetLivePreview(
                     )
                 )
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Layout(
@@ -150,11 +150,19 @@ fun WidgetLivePreview(
                 }
             }
 
+            if (colors.scrimOverlayAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Color(0xFF0A1224).copy(alpha = colors.scrimOverlayAlpha * opacityAlpha)),
+                )
+            }
+
             // Content Layer
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
             ) {
                 // Top Bar
                 PreviewTopBar(
@@ -177,15 +185,10 @@ fun WidgetLivePreview(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Center Block
-                val effectivePreviewPack = if (config.enableWidgetAnimation) {
-                    WeatherIconPack.ANIMATED
-                } else {
-                    config.iconPack
-                }
                 PreviewCenterWeatherBlock(
                     config = config,
                     current = effectiveForecast.current,
-                    iconPack = effectivePreviewPack,
+                    iconPack = config.iconPack,
                     primaryColor = colors.primaryText,
                     secondaryColor = colors.secondaryText,
                     dividerColor = colors.dividerColor,
@@ -193,7 +196,7 @@ fun WidgetLivePreview(
                 )
 
                 if (config.showHourlyForecast && effectiveForecast.hourly.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -203,7 +206,7 @@ fun WidgetLivePreview(
                     Spacer(modifier = Modifier.height(6.dp))
                     PreviewHourlyRow(
                         items = effectiveForecast.hourly.take(config.hourlyCount.coerceIn(5, 6)),
-                        iconPack = effectivePreviewPack,
+                        iconPack = config.iconPack,
                         primaryColor = colors.primaryText,
                         secondaryColor = colors.secondaryText,
                         scale = scale,
@@ -211,7 +214,7 @@ fun WidgetLivePreview(
                 }
 
                 if (is4x4 && config.showWeeklyForecast && effectiveForecast.daily.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -221,11 +224,12 @@ fun WidgetLivePreview(
                     Spacer(modifier = Modifier.height(6.dp))
                     PreviewWeeklyList(
                         items = effectiveForecast.daily.take(config.weeklyCount.coerceIn(5, 7)),
-                        iconPack = effectivePreviewPack,
+                        iconPack = config.iconPack,
                         primaryColor = colors.primaryText,
                         secondaryColor = colors.secondaryText,
                         scale = scale,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                 }
             }
         }
@@ -471,6 +475,7 @@ private fun PreviewHourlyRow(
                     text = slot.hourLabel,
                     color = secondaryColor,
                     fontSize = (11f * scale).sp,
+                    lineHeight = (13f * scale).sp,
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -485,6 +490,7 @@ private fun PreviewHourlyRow(
                     text = WeatherFormatter.formatSignedTemp(slot.temperatureC),
                     color = primaryColor,
                     fontSize = (12f * scale).sp,
+                    lineHeight = (14f * scale).sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
@@ -511,8 +517,10 @@ private fun PreviewWeeklyList(
                     text = day.dayOfWeekShort,
                     color = secondaryColor,
                     fontSize = (10.5f * scale).sp,
+                    lineHeight = (13f * scale).sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Clip,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 WeatherIconView(
@@ -526,8 +534,11 @@ private fun PreviewWeeklyList(
                     text = "${WeatherFormatter.formatSignedTemp(day.tempDayC)}/${WeatherFormatter.formatSignedTemp(day.tempNightC)}",
                     color = primaryColor,
                     fontSize = (10.5f * scale).sp,
+                    lineHeight = (13f * scale).sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
                 )
             }
         }
